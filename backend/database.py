@@ -163,16 +163,48 @@ def get_student_by_id(enrollment_id: str) -> Optional[Dict[str, Any]]:
         return dict(row) if row else None
 
 
-def get_student_by_email_or_id(identifier: str) -> Optional[Dict[str, Any]]:
-    if not identifier:
+def get_student_by_email(email: str) -> Optional[Dict[str, Any]]:
+    if not email:
         return None
-    clean = identifier.strip().lower()
+    clean = email.strip().lower()
+    
     with get_db() as conn:
+        # 1. Exact email match (case-insensitive)
         row = conn.execute(
-            "SELECT * FROM students WHERE LOWER(enrollment_id) = ? OR LOWER(email) = ?", 
-            (clean, clean)
+            "SELECT * FROM students WHERE LOWER(TRIM(email)) = LOWER(?)", 
+            (clean,)
         ).fetchone()
-        return dict(row) if row else None
+        if row:
+            return dict(row)
+
+        # 2. Exact enrollment ID match (case-insensitive)
+        row = conn.execute(
+            "SELECT * FROM students WHERE LOWER(TRIM(enrollment_id)) = LOWER(?)", 
+            (clean,)
+        ).fetchone()
+        if row:
+            return dict(row)
+
+        # 3. Exact Gmail dot-insensitive match on same domain (e.g. mridul.sikarwar@domain == mridulsikarwar@domain)
+        if '@' in clean:
+            uname, domain = clean.split('@', 1)
+            norm_uname = uname.replace('.', '').replace('_', '').replace('-', '')
+            
+            rows = conn.execute("SELECT * FROM students WHERE email IS NOT NULL AND email != ''").fetchall()
+            for r in rows:
+                db_email = r["email"].strip().lower()
+                if '@' in db_email:
+                    db_u, db_d = db_email.split('@', 1)
+                    db_norm_u = db_u.replace('.', '').replace('_', '').replace('-', '')
+                    # Same domain and exact normalized username equality
+                    if db_d == domain and db_norm_u == norm_uname:
+                        return dict(r)
+
+        return None
+
+
+def get_student_by_email_or_id(identifier: str) -> Optional[Dict[str, Any]]:
+    return get_student_by_email(identifier)
 
 
 def add_student(enrollment_id: str, name: str, email: Optional[str] = None, 
@@ -324,7 +356,7 @@ def has_student_voted_in_club(student_id: str, club_id: str) -> bool:
 
 
 def cast_vote(student_id: str, candidate_id: str) -> Dict[str, Any]:
-    student = get_student_by_id(student_id)
+    student = get_student_by_email_or_id(student_id)
     if not student:
         raise ValueError(f"STUDENT_NOT_FOUND: Student '{student_id}' is not registered.")
 
