@@ -29,13 +29,16 @@ app.include_router(admin_router)
 def root_endpoint():
     return {
         "status": "online",
-        "app": "Election Voting Backend (Python FastAPI)",
-        "version": "2.0.0",
+        "app": "Campus Multi-Club Digital Voting Backend (FastAPI)",
+        "version": "2.1.0",
         "endpoints": {
             "voter_clubs": "/api/voter/clubs",
             "voter_check": "/api/voter/check-eligibility",
+            "voter_campus_ballot": "/api/voter/campus-ballot",
+            "voter_cast_multi": "/api/voter/cast-multi-vote",
             "voter_cast": "/api/voter/cast-vote",
             "admin_login": "/api/admin/login",
+            "admin_campuses": "/api/admin/campuses",
             "admin_dashboard": "/api/admin/dashboard-data"
         }
     }
@@ -44,3 +47,4 @@ def root_endpoint():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+
