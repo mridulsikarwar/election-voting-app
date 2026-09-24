@@ -1,102 +1,53 @@
+from typing import Optional
 from fastapi import APIRouter, HTTPException, status, Query
-from pydantic import BaseModel
-from typing import Optional, List, Dict, Any
-import database as db
+
+from models.admin_models import (
+    GoogleAuthRequest,
+    AddCampusRequest,
+    UpdateCampusRequest,
+    AddClubRequest,
+    UpdateClubRequest,
+    AddStudentRequest,
+    BulkStudentUploadRequest,
+    AddCandidateRequest,
+)
+from services.google_auth_service import verify_google_id_token
+import repositories as db
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
 
 
-class AdminLoginRequest(BaseModel):
-    username: str
-    password: str
-
-
-class AddCampusRequest(BaseModel):
-    name: str
-    code: str
-    location: Optional[str] = None
-    description: Optional[str] = None
-
-
-class UpdateCampusRequest(BaseModel):
-    name: Optional[str] = None
-    code: Optional[str] = None
-    location: Optional[str] = None
-    description: Optional[str] = None
-    is_active: Optional[int] = None
-
-
-class AddClubRequest(BaseModel):
-    name: str
-    campus: str
-    description: Optional[str] = None
-
-
-class UpdateClubRequest(BaseModel):
-    name: Optional[str] = None
-    campus: Optional[str] = None
-    description: Optional[str] = None
-    is_active: Optional[int] = None
-
-
-class AddStudentRequest(BaseModel):
-    enrollment_id: str
-    name: str
-    email: Optional[str] = None
-    department: Optional[str] = None
-    campus: str = "Bengaluru Campus"
-
-
-class StudentUploadItem(BaseModel):
-    enrollment_id: str
-    name: str
-    email: Optional[str] = None
-    department: Optional[str] = None
-    campus: Optional[str] = "Bengaluru Campus"
-
-
-class BulkStudentUploadRequest(BaseModel):
-    students: List[StudentUploadItem]
-
-
-class AddCandidateRequest(BaseModel):
-    student_id: str
-    club_id: str
-
-
 # ============================================================================
-# ADMIN AUTHENTICATION
+# ADMIN AUTHENTICATION (GOOGLE OAUTH ONLY)
 # ============================================================================
 
-@router.post("/login")
-def admin_login(req: AdminLoginRequest):
+@router.post("/google-login")
+def admin_google_login(req: GoogleAuthRequest):
     """
-    Authenticate election admin credentials (Admin ID & Password) against SQLite database.
-    Strictly isolated from student logins.
+    Authenticate election admin/faculty via verified Google OAuth ID Token.
+    Checks if the Google account email is an authorized election officer/administrator in SQLite.
     """
-    if not req.username or not req.password:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Admin Officer ID / Username and password are required."
-        )
-
-    admin = db.authenticate_admin(req.username, req.password)
+    token_data = verify_google_id_token(req.id_token)
+    email = token_data.get("email", "").lower()
+    
+    admin = db.get_admin_by_email(email)
     if not admin:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid Admin ID or password. Access is strictly restricted to designated Election Officers."
+            detail=f"Google account '{email}' is not authorized as an Election Administrator. Please submit an Admin Request or sign in with an authorized account."
         )
 
     return {
         "success": True,
-        "message": f"Welcome, {admin['full_name'] or admin['username']}!",
+        "message": f"Welcome, {admin.get('full_name') or email}!",
         "admin": {
             "id": admin["id"],
-            "username": admin["username"],
-            "full_name": admin["full_name"],
-            "role": admin["role"]
+            "email": admin["email"],
+            "full_name": admin.get("full_name") or email.split('@')[0].title(),
+            "role": admin.get("role", "admin")
         }
     }
+
 
 
 # ============================================================================
@@ -173,17 +124,17 @@ def update_campus_endpoint(campus_id: str, req: UpdateCampusRequest):
 
 
 @router.delete("/delete-campus/{campus_id}")
-def delete_campus_endpoint(campus_id: str):
+def delete_campus_endpoint(campus_id: str, force: bool = Query(False, description="Force delete campus and any enrolled students")):
     """
-    Delete a campus if no registered students or clubs are linked to it.
+    Delete a campus and cleanly cascade-remove its associated clubs and candidates.
     """
     try:
-        success = db.delete_campus(campus_id)
+        success = db.delete_campus(campus_id, force=force)
         if not success:
             raise HTTPException(status_code=404, detail="Campus not found.")
         return {
             "success": True,
-            "message": "Campus deleted successfully."
+            "message": "Campus and associated clubs deleted successfully."
         }
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
@@ -271,7 +222,6 @@ def add_club_endpoint(req: AddClubRequest):
     if not req.campus or not req.campus.strip():
         raise HTTPException(status_code=400, detail="Campus is required.")
 
-    # Validate campus exists
     campus = db.get_campus_by_id(req.campus)
     campus_name = campus["name"] if campus else req.campus.strip()
 
@@ -309,6 +259,42 @@ def update_club_endpoint(club_id: str, req: UpdateClubRequest):
             "success": True,
             "message": f"Club '{updated['name']}' updated successfully.",
             "club": updated
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.put("/toggle-club/{club_id}")
+def toggle_club_endpoint(club_id: str, is_active: Optional[int] = Query(None)):
+    """
+    Toggle or set club connected / active status for its campus.
+    """
+    try:
+        updated = db.toggle_club_status(club_id=club_id, is_active=is_active)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Club not found.")
+        status_text = "connected & active" if updated["is_active"] == 1 else "disabled & disconnected"
+        return {
+            "success": True,
+            "message": f"Club '{updated['name']}' is now {status_text}.",
+            "club": updated
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.delete("/delete-club/{club_id}")
+def delete_club_endpoint(club_id: str):
+    """
+    Delete a specific club and its candidate associations.
+    """
+    try:
+        deleted = db.delete_club(club_id)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Club not found.")
+        return {
+            "success": True,
+            "message": "Club and candidate associations removed successfully."
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -353,7 +339,7 @@ def add_student_endpoint(req: AddStudentRequest):
 @router.post("/bulk-upload-students")
 def bulk_upload_students_endpoint(req: BulkStudentUploadRequest):
     """
-    Bulk import multiple students from CSV/JSON directly into SQLite database.
+    Bulk import multiple students directly into SQLite database.
     """
     if not req.students:
         raise HTTPException(status_code=400, detail="No student records provided.")
@@ -437,4 +423,3 @@ def delete_candidate_endpoint(candidate_id: str):
         "success": True,
         "message": "Candidate removed successfully."
     }
-

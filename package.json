@@ -4,6 +4,7 @@
   "description": "Secure Election Voting Web Application with Dual Photo Verification & Role-Based Portals",
   "main": "server.js",
   "scripts": {
+    "start": "python start.py",
     "dev": "npm --prefix frontend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "build:frontend": "npm --prefix frontend run build",
