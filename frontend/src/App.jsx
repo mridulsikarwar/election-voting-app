@@ -68,7 +68,6 @@ export default function App() {
             </div>
             <div>
               <h1 className="brand-title">Campus Digital Voting System</h1>
-              <div className="brand-subtitle">Vite + React + Python FastAPI • Live SQLite Sync</div>
             </div>
           </div>
 
@@ -154,6 +153,7 @@ export default function App() {
             <VoterPortal
               initialStudentProfile={studentData.student}
               initialBallotClubs={studentData.ballotClubs}
+              initialIsVotingActive={studentData.isVotingActive}
               onSignOut={handleSignOut}
             />
           )}

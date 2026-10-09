@@ -33,6 +33,13 @@ export const adminApi = {
       body: data
     }),
 
+  toggleCampusVoting: (campusId, isVotingActive = null) => {
+    const query = isVotingActive !== null ? `?is_voting_active=${isVotingActive ? 1 : 0}` : '';
+    return apiClient(`/api/admin/campuses/${campusId}/toggle-voting${query}`, {
+      method: 'POST'
+    });
+  },
+
   deleteCampus: (campusId, force = false) =>
     apiClient(`/api/admin/delete-campus/${campusId}?force=${force}`, {
       method: 'DELETE'

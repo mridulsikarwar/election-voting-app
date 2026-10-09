@@ -7,6 +7,7 @@ export default function EditCampusModal({ isOpen, onClose, campus, onUpdateCampu
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [isActive, setIsActive] = useState(1);
+  const [isVotingActive, setIsVotingActive] = useState(1);
 
   useEffect(() => {
     if (campus) {
@@ -15,6 +16,7 @@ export default function EditCampusModal({ isOpen, onClose, campus, onUpdateCampu
       setLocation(campus.location || '');
       setDescription(campus.description || '');
       setIsActive(campus.is_active !== undefined ? campus.is_active : 1);
+      setIsVotingActive(campus.is_voting_active !== undefined ? campus.is_voting_active : 1);
     }
   }, [campus]);
 
@@ -26,7 +28,8 @@ export default function EditCampusModal({ isOpen, onClose, campus, onUpdateCampu
       code: code.trim().toUpperCase(),
       location: location.trim() || null,
       description: description.trim() || null,
-      is_active: isActive ? 1 : 0
+      is_active: isActive ? 1 : 0,
+      is_voting_active: isVotingActive ? 1 : 0
     });
   };
 
@@ -58,6 +61,18 @@ export default function EditCampusModal({ isOpen, onClose, campus, onUpdateCampu
             onChange={(e) => setCode(e.target.value)}
             required
           />
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">Voting Status for this Campus</label>
+          <select
+            className="form-control"
+            value={isVotingActive}
+            onChange={(e) => setIsVotingActive(Number(e.target.value))}
+          >
+            <option value={1}>🟢 Live / Voting Started (Students Can Vote)</option>
+            <option value={0}>🔴 Paused / Voting Stopped (Voting Closed)</option>
+          </select>
         </div>
 
         <div className="form-group">

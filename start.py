@@ -17,8 +17,11 @@ BACKEND_DIR = os.path.join(ROOT_DIR, "backend")
 FRONTEND_DIR = os.path.join(ROOT_DIR, "frontend")
 
 # Virtual environment detection
-VENV_PYTHON = os.path.join(ROOT_DIR, ".venv", "Scripts", "python.exe") if sys.platform == "win32" else os.path.join(ROOT_DIR, ".venv", "bin", "python")
-PYTHON_EXEC = VENV_PYTHON if os.path.exists(VENV_PYTHON) else sys.executable
+venv_candidates = [
+    os.path.join(ROOT_DIR, "backend", ".venv", "Scripts", "python.exe") if sys.platform == "win32" else os.path.join(ROOT_DIR, "backend", ".venv", "bin", "python"),
+    os.path.join(ROOT_DIR, ".venv", "Scripts", "python.exe") if sys.platform == "win32" else os.path.join(ROOT_DIR, ".venv", "bin", "python"),
+]
+PYTHON_EXEC = next((v for v in venv_candidates if os.path.exists(v)), sys.executable)
 
 processes = []
 

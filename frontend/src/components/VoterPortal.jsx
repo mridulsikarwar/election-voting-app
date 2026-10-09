@@ -14,6 +14,7 @@ import AlertBanner from './common/AlertBanner';
 export default function VoterPortal({ 
   initialStudentProfile = null, 
   initialBallotClubs = [],
+  initialIsVotingActive = true,
   onSignOut: onParentSignOut = null
 }) {
   // Wizard steps: 1 = Login, 2 = Campus Ballot, 3 = Receipt
@@ -23,6 +24,7 @@ export default function VoterPortal({
   const [studentProfile, setStudentProfile] = useState(initialStudentProfile); 
   const [ballotClubs, setBallotClubs] = useState(initialBallotClubs);
   const [voterEmail, setVoterEmail] = useState(initialStudentProfile?.email || '');
+  const [isVotingActive, setIsVotingActive] = useState(initialIsVotingActive);
 
   // Selected candidates mapping: { [club_id]: candidate_id }
   const [selections, setSelections] = useState({});
@@ -60,6 +62,26 @@ export default function VoterPortal({
     const interval = setInterval(fetchGlobalMetrics, 4000);
     return () => clearInterval(interval);
   }, []);
+
+  // Real-time polling of campus ballot status (Start/Stop voting sync)
+  useEffect(() => {
+    if (currentStep !== 2 || !studentProfile) return;
+
+    const checkCampusVotingStatus = async () => {
+      try {
+        const identifier = studentProfile.email || studentProfile.enrollment_id;
+        const data = await voterApi.getCampusBallot(identifier);
+        if (data && typeof data.is_voting_active !== 'undefined') {
+          setIsVotingActive(data.is_voting_active !== false && data.is_voting_active !== 0);
+        }
+      } catch {
+        // Silently skip transient polling errors
+      }
+    };
+
+    const interval = setInterval(checkCampusVotingStatus, 3000);
+    return () => clearInterval(interval);
+  }, [currentStep, studentProfile]);
 
   const fetchGlobalMetrics = async () => {
     try {
@@ -149,6 +171,7 @@ export default function VoterPortal({
 
       setStudentProfile(data.student);
       setBallotClubs(data.ballot_clubs || []);
+      setIsVotingActive(data.is_voting_active !== false && data.is_voting_active !== 0);
       setSelections({});
       setVoterEmail(data.student.email);
       setSuccessMsg(`✓ Verified via Google: ${data.student.name} (${data.campus})`);
@@ -162,6 +185,10 @@ export default function VoterPortal({
 
   // Toggle or select candidate for a specific club
   const handleSelectCandidate = (clubId, candidateId) => {
+    if (!isVotingActive) {
+      setErrorMsg(`Voting is currently stopped for ${studentProfile?.campus || 'your campus'}. Selections are disabled.`);
+      return;
+    }
     setSelections(prev => {
       const updated = { ...prev };
       if (updated[clubId] === candidateId) {
@@ -180,6 +207,12 @@ export default function VoterPortal({
 
   // Submit all votes atomically
   const handleConfirmAndCastVotes = async () => {
+    if (!isVotingActive) {
+      setErrorMsg(`Voting is currently stopped for ${studentProfile?.campus || 'your campus'}. Submission is disabled.`);
+      setShowReviewModal(false);
+      return;
+    }
+
     if (selectedCount === 0) {
       setErrorMsg('Please select at least one candidate before casting your ballot.');
       setShowReviewModal(false);
@@ -294,6 +327,7 @@ export default function VoterPortal({
                   index={idx}
                   chosenCandidateId={selections[club.id]}
                   onSelectCandidate={handleSelectCandidate}
+                  isVotingActive={isVotingActive}
                 />
               ))
             ) : (
@@ -309,6 +343,7 @@ export default function VoterPortal({
             selectedCount={selectedCount}
             totalVotableClubs={votableClubs.length}
             loading={loading}
+            isVotingActive={isVotingActive}
             onClear={() => setSelections({})}
             onReview={() => setShowReviewModal(true)}
           />

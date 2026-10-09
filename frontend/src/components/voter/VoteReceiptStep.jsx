@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Printer } from 'lucide-react';
+import { ShieldCheck, CheckCircle2 } from 'lucide-react';
 import Modal from '../common/Modal';
 
 export default function VoteReceiptStep({ receiptData, onSignOut }) {
@@ -13,7 +13,7 @@ export default function VoteReceiptStep({ receiptData, onSignOut }) {
         </div>
         <h2 style={{ fontSize: '1.5rem', color: 'var(--text-main)' }}>Official Voting Receipt</h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-          Your selections have been securely committed to SQLite for <strong>{receiptData.student_campus}</strong>.
+          Your ballot has been securely committed to SQLite for <strong>{receiptData.student_campus}</strong>.
         </p>
       </div>
 
@@ -41,23 +41,35 @@ export default function VoteReceiptStep({ receiptData, onSignOut }) {
           <span className="receipt-val">{receiptData.timestamp}</span>
         </div>
 
-        {/* Individual Club Ballots Breakdown */}
+        {/* Individual Club Ballots Breakdown (Strictly Anonymized - No Candidate Name) */}
         <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-medium)' }}>
           <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-secondary)' }}>
             🗳️ Recorded Club Ballots ({receiptData.ballots?.length || 0}):
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {receiptData.ballots && receiptData.ballots.map(ballot => (
-              <div key={ballot.vote_id} style={{ padding: '8px 10px', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div key={ballot.vote_id} style={{ padding: '10px 14px', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.88rem' }}>{ballot.club_name}</div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>Code: {ballot.vote_id}</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>{ballot.club_name}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
+                    Receipt Code: <span style={{ color: 'var(--success)', fontWeight: 600 }}>{ballot.vote_id}</span>
+                  </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <span style={{ color: 'var(--primary)', fontWeight: 700, fontSize: '0.9rem' }}>
-                    {ballot.candidate_name}
+                  <span style={{ 
+                    display: 'inline-flex', 
+                    alignItems: 'center', 
+                    gap: '4px',
+                    padding: '3px 10px', 
+                    background: 'var(--success-light)', 
+                    color: 'var(--success)', 
+                    borderRadius: 'var(--radius-full)', 
+                    fontWeight: 700, 
+                    fontSize: '0.78rem',
+                    border: '1px solid var(--success-border)'
+                  }}>
+                    <CheckCircle2 size={13} /> Ballot Recorded
                   </span>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ballot.candidate_department}</div>
                 </div>
               </div>
             ))}
@@ -65,19 +77,11 @@ export default function VoteReceiptStep({ receiptData, onSignOut }) {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '10px', marginTop: '1.25rem' }}>
-        <button 
-          type="button" 
-          className="btn btn-secondary" 
-          style={{ flex: 1 }}
-          onClick={() => window.print()}
-        >
-          <Printer size={16} /> Print Receipt
-        </button>
+      <div style={{ marginTop: '1.25rem' }}>
         <button 
           type="button" 
           className="btn btn-primary" 
-          style={{ flex: 1 }}
+          style={{ width: '100%', padding: '0.75rem', fontSize: '0.95rem' }}
           onClick={onSignOut}
         >
           Done & Sign Out

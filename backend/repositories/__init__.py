@@ -15,6 +15,7 @@ from .campus_repo import (
     get_campus_by_id,
     add_campus,
     update_campus,
+    toggle_campus_voting,
     delete_campus,
     normalize_campus_name,
 )
@@ -41,6 +42,9 @@ from .student_repo import (
 from .candidate_repo import (
     get_candidates_by_club,
     get_candidate_by_id,
+    get_all_candidates,
+    reset_candidate_votes,
+    reset_all_candidates_votes,
     add_candidate,
     delete_candidate,
 )
@@ -48,7 +52,10 @@ from .vote_repo import (
     has_student_voted_in_club,
     cast_vote,
     cast_multi_votes,
+    reset_voter_votes,
+    reset_vote_by_id,
     get_all_votes_with_details,
+    get_voters_turnout_records,
     get_total_votes_count,
 )
 
@@ -87,11 +94,17 @@ __all__ = [
     "clear_all_students",
     "get_candidates_by_club",
     "get_candidate_by_id",
+    "get_all_candidates",
+    "reset_candidate_votes",
+    "reset_all_candidates_votes",
     "add_candidate",
     "delete_candidate",
     "has_student_voted_in_club",
     "cast_vote",
     "cast_multi_votes",
+    "reset_voter_votes",
+    "reset_vote_by_id",
     "get_all_votes_with_details",
+    "get_voters_turnout_records",
     "get_total_votes_count",
 ]

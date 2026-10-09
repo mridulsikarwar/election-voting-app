@@ -120,6 +120,7 @@ export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLog
             student: data.student,
             ballotClubs: data.ballot_clubs || [],
             campus: data.campus,
+            isVotingActive: data.is_voting_active !== false && data.is_voting_active !== 0
           });
         }
       }, 350);

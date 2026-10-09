@@ -1,8 +1,8 @@
 import React from 'react';
-import { CheckCircle2, Check } from 'lucide-react';
+import { CheckCircle2, Check, AlertTriangle } from 'lucide-react';
 import CandidateCard from './CandidateCard';
 
-export default function ClubBallotCard({ club, index, chosenCandidateId, onSelectCandidate }) {
+export default function ClubBallotCard({ club, index, chosenCandidateId, onSelectCandidate, isVotingActive = true }) {
   const alreadyVoted = club.has_voted;
 
   return (
@@ -12,9 +12,11 @@ export default function ClubBallotCard({ club, index, chosenCandidateId, onSelec
         margin: 0,
         borderLeft: alreadyVoted 
           ? '6px solid var(--border-medium)' 
-          : chosenCandidateId 
-            ? '6px solid var(--primary)' 
-            : '6px solid var(--border-subtle)',
+          : !isVotingActive
+            ? '6px solid #f87171'
+            : chosenCandidateId 
+              ? '6px solid var(--primary)' 
+              : '6px solid var(--border-subtle)',
         background: alreadyVoted ? 'var(--bg-surface-subtle)' : '#ffffff'
       }}
     >
@@ -37,6 +39,10 @@ export default function ClubBallotCard({ club, index, chosenCandidateId, onSelec
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--bg-surface)', border: '1px solid var(--border-medium)', color: 'var(--text-muted)', padding: '4px 10px', borderRadius: 'var(--radius-full)', fontSize: '0.8rem', fontWeight: 700 }}>
               <CheckCircle2 size={16} /> Ballot Already Cast
             </span>
+          ) : !isVotingActive ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '4px 10px', borderRadius: 'var(--radius-full)', fontSize: '0.8rem', fontWeight: 700 }}>
+              <AlertTriangle size={16} /> Voting Paused / Stopped
+            </span>
           ) : chosenCandidateId ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--primary-light)', border: '1px solid var(--primary-border)', color: 'var(--primary)', padding: '4px 10px', borderRadius: 'var(--radius-full)', fontSize: '0.8rem', fontWeight: 700 }}>
               <Check size={16} /> Candidate Selected
@@ -54,6 +60,27 @@ export default function ClubBallotCard({ club, index, chosenCandidateId, onSelec
         <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px dashed var(--border-medium)' }}>
           🔒 You have already cast your vote in <strong>{club.name}</strong>. Multiple voting in the same club is restricted.
         </div>
+      ) : !isVotingActive ? (
+        <div>
+          <div style={{ padding: '0.75rem 1rem', marginBottom: '1rem', background: '#fff5f5', border: '1px solid #fed7d7', borderRadius: 'var(--radius-sm)', color: '#c53030', fontSize: '0.88rem', fontWeight: 600 }}>
+            ⚠️ Voting for this campus is currently closed/stopped by election officers. Candidate selection is disabled.
+          </div>
+          <div className="candidate-grid" style={{ margin: 0, opacity: 0.7 }}>
+            {club.candidates && club.candidates.length > 0 ? (
+              club.candidates.map(candidate => (
+                <CandidateCard
+                  key={candidate.id}
+                  candidate={candidate}
+                  isSelected={chosenCandidateId === candidate.id}
+                  onSelect={() => {}}
+                  disabled={true}
+                />
+              ))
+            ) : (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No candidates running for this club election yet.</p>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="candidate-grid" style={{ margin: 0 }}>
           {club.candidates && club.candidates.length > 0 ? (
@@ -63,6 +90,7 @@ export default function ClubBallotCard({ club, index, chosenCandidateId, onSelec
                 candidate={candidate}
                 isSelected={chosenCandidateId === candidate.id}
                 onSelect={() => onSelectCandidate(club.id, candidate.id)}
+                disabled={false}
               />
             ))
           ) : (

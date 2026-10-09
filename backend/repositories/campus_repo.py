@@ -55,6 +55,7 @@ def normalize_campus_name(raw_campus: Optional[str], default_campus: str = "Beng
 def get_campuses(active_only: bool = False) -> List[Dict[str, Any]]:
     """
     List all campuses with aggregated counts for students, clubs, candidates, and votes.
+    Includes is_voting_active status for independent campus voting control.
     """
     with get_db() as conn:
         query = "SELECT * FROM campuses"
@@ -81,11 +82,12 @@ def get_campuses(active_only: bool = False) -> List[Dict[str, Any]]:
             """, (c["name"],)).fetchone()["count"]
             v_count = conn.execute("""
                 SELECT COUNT(*) AS count FROM votes v
-                JOIN candidates cand ON v.candidate_id = cand.id
-                JOIN clubs cl ON cand.club_id = cl.id
+                JOIN clubs cl ON v.club_id = cl.id
                 WHERE LOWER(cl.campus) = LOWER(?)
             """, (c["name"],)).fetchone()["count"]
             
+            c["is_voting_active"] = c.get("is_voting_active", 1)
+            c["voting_status"] = "active" if c["is_voting_active"] else "stopped"
             c["students_count"] = s_count
             c["clubs_count"] = cl_count
             c["candidates_count"] = cand_count
@@ -96,17 +98,31 @@ def get_campuses(active_only: bool = False) -> List[Dict[str, Any]]:
 
 def get_campus_by_id(campus_id: str) -> Optional[Dict[str, Any]]:
     """
-    Fetch a campus by its UUID or case-insensitive name.
+    Fetch a campus by its UUID, case-insensitive name, code, or normalized alias.
     """
+    if not campus_id or not str(campus_id).strip():
+        return None
+    cid = str(campus_id).strip()
     with get_db() as conn:
         row = conn.execute(
-            "SELECT * FROM campuses WHERE id = ? OR LOWER(name) = LOWER(?)", 
-            (campus_id, campus_id)
+            "SELECT * FROM campuses WHERE id = ? OR LOWER(name) = LOWER(?) OR LOWER(code) = LOWER(?)", 
+            (cid, cid, cid)
         ).fetchone()
-        return dict(row) if row else None
+        if not row:
+            norm = normalize_campus_name(cid)
+            row = conn.execute(
+                "SELECT * FROM campuses WHERE id = ? OR LOWER(name) = LOWER(?) OR LOWER(code) = LOWER(?)",
+                (norm, norm, norm)
+            ).fetchone()
+        if not row:
+            return None
+        res = dict(row)
+        res["is_voting_active"] = int(res.get("is_voting_active", 1))
+        res["voting_status"] = "active" if res["is_voting_active"] == 1 else "stopped"
+        return res
 
 
-def add_campus(name: str, code: str, location: Optional[str] = None, description: Optional[str] = None) -> Dict[str, Any]:
+def add_campus(name: str, code: str, location: Optional[str] = None, description: Optional[str] = None, is_voting_active: int = 1) -> Dict[str, Any]:
     """
     Create a new campus record and initialize standard clubs.
     """
@@ -115,9 +131,9 @@ def add_campus(name: str, code: str, location: Optional[str] = None, description
     clean_name = name.strip()
     with get_db() as conn:
         conn.execute("""
-            INSERT INTO campuses (id, name, code, location, description, is_active)
-            VALUES (?, ?, ?, ?, ?, 1)
-        """, (cid, clean_name, code.strip().upper(), location.strip() if location else None, description.strip() if description else None))
+            INSERT INTO campuses (id, name, code, location, description, is_active, is_voting_active)
+            VALUES (?, ?, ?, ?, ?, 1, ?)
+        """, (cid, clean_name, code.strip().upper(), location.strip() if location else None, description.strip() if description else None, 1 if is_voting_active else 0))
         conn.commit()
     ensure_campus_clubs(clean_name)
     return get_campus_by_id(cid)
@@ -125,7 +141,7 @@ def add_campus(name: str, code: str, location: Optional[str] = None, description
 
 def update_campus(campus_id: str, name: Optional[str] = None, code: Optional[str] = None, 
                   location: Optional[str] = None, description: Optional[str] = None, 
-                  is_active: Optional[int] = None) -> Optional[Dict[str, Any]]:
+                  is_active: Optional[int] = None, is_voting_active: Optional[int] = None) -> Optional[Dict[str, Any]]:
     """
     Update campus details. If name changed, cascades update to linked students and clubs.
     """
@@ -138,13 +154,14 @@ def update_campus(campus_id: str, name: Optional[str] = None, code: Optional[str
     new_loc = location.strip() if location is not None else campus["location"]
     new_desc = description.strip() if description is not None else campus["description"]
     new_active = is_active if is_active is not None else campus["is_active"]
+    new_voting = is_voting_active if is_voting_active is not None else campus.get("is_voting_active", 1)
 
     with get_db() as conn:
         conn.execute("""
             UPDATE campuses 
-            SET name = ?, code = ?, location = ?, description = ?, is_active = ?
+            SET name = ?, code = ?, location = ?, description = ?, is_active = ?, is_voting_active = ?
             WHERE id = ?
-        """, (new_name, new_code, new_loc, new_desc, new_active, campus["id"]))
+        """, (new_name, new_code, new_loc, new_desc, new_active, 1 if new_voting else 0, campus["id"]))
 
         # If campus name changed, update linked students and clubs
         if new_name != old_name:
@@ -152,6 +169,28 @@ def update_campus(campus_id: str, name: Optional[str] = None, code: Optional[str
             conn.execute("UPDATE clubs SET campus = ? WHERE LOWER(campus) = LOWER(?)", (new_name, old_name))
 
         conn.commit()
+    return get_campus_by_id(campus["id"])
+
+
+def toggle_campus_voting(campus_id_or_name: str, is_voting_active: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """
+    Start or stop voting for an individual campus.
+    If is_voting_active is None, toggles between active (1) and stopped (0).
+    """
+    campus = get_campus_by_id(campus_id_or_name)
+    if not campus:
+        return None
+    
+    current_status = campus.get("is_voting_active", 1)
+    if is_voting_active is not None:
+        target_status = 1 if is_voting_active else 0
+    else:
+        target_status = 0 if current_status == 1 else 1
+
+    with get_db() as conn:
+        conn.execute("UPDATE campuses SET is_voting_active = ? WHERE id = ?", (target_status, campus["id"]))
+        conn.commit()
+
     return get_campus_by_id(campus["id"])
 
 

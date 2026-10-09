@@ -8,6 +8,7 @@ from repositories.club_repo import get_club_by_id
 def get_candidates_by_club(club_id: str) -> List[Dict[str, Any]]:
     """
     Fetch all candidates running in a specific club election with candidate student details.
+    Vote count is dynamically computed from the votes audit records to ensure 100% integrity.
     """
     with get_db() as conn:
         rows = conn.execute("""
@@ -21,13 +22,13 @@ def get_candidates_by_club(club_id: str) -> List[Dict[str, Any]]:
                 c.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
-                c.votes_count,
+                COALESCE((SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id), 0) AS votes_count,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id
             JOIN clubs cl ON c.club_id = cl.id
             WHERE c.club_id = ?
-            ORDER BY c.votes_count DESC, s.name ASC
+            ORDER BY votes_count DESC, s.name ASC
         """, (club_id,)).fetchall()
         return [dict(row) for row in rows]
 
@@ -48,7 +49,7 @@ def get_candidate_by_id(candidate_id: str) -> Optional[Dict[str, Any]]:
                 c.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
-                c.votes_count,
+                COALESCE((SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id), 0) AS votes_count,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id
@@ -82,6 +83,72 @@ def add_candidate(student_id: str, club_id: str, candidate_id: Optional[str] = N
         """, (cand_id, student_id.strip(), club_id.strip()))
         conn.commit()
     return get_candidate_by_id(cand_id)
+
+
+def get_all_candidates(campus: Optional[str] = None) -> List[Dict[str, Any]]:
+    """
+    Fetch all candidates across clubs and campuses with their current vote counts.
+    """
+    with get_db() as conn:
+        query = """
+            SELECT 
+                c.id,
+                c.student_id,
+                s.name AS student_name,
+                s.email AS student_email,
+                s.department AS student_department,
+                s.campus AS student_campus,
+                c.club_id,
+                cl.name AS club_name,
+                cl.campus AS club_campus,
+                COALESCE((SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id), 0) AS votes_count,
+                c.created_at
+            FROM candidates c
+            JOIN students s ON c.student_id = s.enrollment_id
+            JOIN clubs cl ON c.club_id = cl.id
+        """
+        params = []
+        if campus:
+            query += " WHERE LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?)"
+            params.extend([campus.strip(), campus.strip()])
+        query += " ORDER BY cl.name ASC, votes_count DESC, s.name ASC"
+        rows = conn.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+
+def reset_candidate_votes(candidate_id: str) -> Optional[Dict[str, Any]]:
+    """
+    Reset the vote count of a specific candidate to 0.
+    """
+    with get_db() as conn:
+        cursor = conn.execute("""
+            UPDATE candidates
+            SET votes_count = 0
+            WHERE id = ?
+        """, (candidate_id.strip(),))
+        conn.commit()
+        if cursor.rowcount == 0:
+            return None
+    return get_candidate_by_id(candidate_id)
+
+
+def reset_all_candidates_votes(club_id: Optional[str] = None, campus: Optional[str] = None) -> int:
+    """
+    Reset vote counts for all candidates, optionally filtered by club or campus.
+    """
+    with get_db() as conn:
+        if club_id:
+            cursor = conn.execute("UPDATE candidates SET votes_count = 0 WHERE club_id = ?", (club_id.strip(),))
+        elif campus:
+            cursor = conn.execute("""
+                UPDATE candidates 
+                SET votes_count = 0 
+                WHERE club_id IN (SELECT id FROM clubs WHERE LOWER(campus) = LOWER(?))
+            """, (campus.strip(),))
+        else:
+            cursor = conn.execute("UPDATE candidates SET votes_count = 0")
+        conn.commit()
+        return cursor.rowcount
 
 
 def delete_candidate(candidate_id: str) -> bool:

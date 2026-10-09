@@ -85,7 +85,8 @@ def add_campus_endpoint(req: AddCampusRequest):
             name=req.name,
             code=req.code,
             location=req.location,
-            description=req.description
+            description=req.description,
+            is_voting_active=req.is_voting_active if req.is_voting_active is not None else 1
         )
         return {
             "success": True,
@@ -101,7 +102,7 @@ def add_campus_endpoint(req: AddCampusRequest):
 @router.put("/update-campus/{campus_id}")
 def update_campus_endpoint(campus_id: str, req: UpdateCampusRequest):
     """
-    Update campus details or active status.
+    Update campus details, active status, or voting status.
     """
     try:
         updated = db.update_campus(
@@ -110,13 +111,34 @@ def update_campus_endpoint(campus_id: str, req: UpdateCampusRequest):
             code=req.code,
             location=req.location,
             description=req.description,
-            is_active=req.is_active
+            is_active=req.is_active,
+            is_voting_active=req.is_voting_active
         )
         if not updated:
             raise HTTPException(status_code=404, detail="Campus not found.")
         return {
             "success": True,
             "message": f"Campus '{updated['name']}' updated successfully.",
+            "campus": updated
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/campuses/{campus_id}/toggle-voting")
+def toggle_campus_voting_endpoint(campus_id: str, is_voting_active: Optional[int] = Query(None, description="1 to start voting, 0 to stop voting, or omit to toggle")):
+    """
+    Start or stop voting independently for a specific campus.
+    """
+    try:
+        updated = db.toggle_campus_voting(campus_id, is_voting_active=is_voting_active)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Campus not found.")
+        
+        status_text = "started (active)" if updated.get("is_voting_active", 1) == 1 else "stopped (closed)"
+        return {
+            "success": True,
+            "message": f"Voting for campus '{updated['name']}' has been {status_text}.",
             "campus": updated
         }
     except Exception as e:

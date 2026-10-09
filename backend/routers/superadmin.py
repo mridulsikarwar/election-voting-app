@@ -191,3 +191,117 @@ def delete_admin_account(admin_id: str):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# VOTER VOTE MANAGEMENT & RESET ENDPOINTS (REFLECTED IN CANDIDATE VOTE BANK)
+# ============================================================================
+
+@router.get("/voter-turnouts")
+def list_voter_turnouts(campus: Optional[str] = Query(None, description="Optional campus filter")):
+    """
+    List all recorded voter turnouts (strictly anonymized: candidate choice is not exposed).
+    """
+    try:
+        turnouts = db.get_voters_turnout_records(campus=campus)
+        return {
+            "success": True,
+            "total": len(turnouts),
+            "turnouts": turnouts
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/voters/{student_id}/reset-votes")
+def reset_voter_votes_endpoint(
+    student_id: str,
+    club_id: Optional[str] = Query(None, description="Optional club ID filter")
+):
+    """
+    Reset/revoke all votes (or for a specific club) cast by a voter.
+    Crucially decrements the candidate vote bank for each vote removed,
+    allowing the voter to cast a fresh ballot.
+    """
+    try:
+        result = db.reset_voter_votes(student_identifier=student_id, club_id=club_id)
+        if not result.get("success"):
+            raise HTTPException(status_code=404, detail=result.get("message", "No votes found for student."))
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/votes/{vote_id}/reset")
+def reset_single_vote_endpoint(vote_id: str):
+    """
+    Reset a specific ballot vote by receipt ID.
+    Decrements the corresponding candidate vote bank and deletes the vote.
+    """
+    try:
+        result = db.reset_vote_by_id(vote_id)
+        if not result.get("success"):
+            raise HTTPException(status_code=404, detail=result.get("message", "Vote not found."))
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ============================================================================
+# CANDIDATE LISTING & CAMPUS VOTING ENDPOINTS
+# ============================================================================
+
+@router.get("/candidates")
+def list_candidates(campus: Optional[str] = Query(None, description="Optional campus filter")):
+    """
+    List all election candidates across clubs with their live vote counts.
+    """
+    try:
+        candidates = db.get_all_candidates(campus=campus)
+        return {
+            "success": True,
+            "total": len(candidates),
+            "candidates": candidates
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/campuses")
+def list_campuses_superadmin(active_only: bool = False):
+    """
+    List all university campuses with voting statuses.
+    """
+    try:
+        campuses = db.get_campuses(active_only=active_only)
+        return {
+            "success": True,
+            "total": len(campuses),
+            "campuses": campuses
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/campuses/{campus_id}/toggle-voting")
+def toggle_campus_voting_superadmin(campus_id: str, is_voting_active: Optional[int] = Query(None, description="1 to start voting, 0 to stop voting, or omit to toggle")):
+    """
+    Start or stop voting independently for a specific campus from Superadmin console.
+    """
+    try:
+        updated = db.toggle_campus_voting(campus_id, is_voting_active=is_voting_active)
+        if not updated:
+            raise HTTPException(status_code=404, detail="Campus not found.")
+        
+        status_text = "started (active)" if updated.get("is_voting_active", 1) == 1 else "stopped (closed)"
+        return {
+            "success": True,
+            "message": f"Voting for campus '{updated['name']}' has been {status_text}.",
+            "campus": updated
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

@@ -186,6 +186,20 @@ export default function AdminPortal({
     }
   };
 
+  const handleToggleCampusVoting = async (campusId, isVotingActive = null) => {
+    try {
+      const data = await adminApi.toggleCampusVoting(campusId, isVotingActive);
+      if (data.success) {
+        triggerAlert('success', `✓ ${data.message}`);
+        fetchDashboardData();
+      } else {
+        triggerAlert('error', data.detail || 'Failed to toggle campus voting.');
+      }
+    } catch (err) {
+      triggerAlert('error', err.message || 'Error toggling campus voting.');
+    }
+  };
+
   const handleDeleteCampus = async (campusId, campusName) => {
     if (!window.confirm(`Are you sure you want to delete campus '${campusName}'?\nThis will remove the campus and its associated club elections.`)) return;
 
@@ -410,6 +424,7 @@ export default function AdminPortal({
         campuses={dashboardData.campuses}
         totalCampuses={dashboardData.total_campuses}
         totalLogs={dashboardData.voter_logs.length}
+        onToggleCampusVoting={handleToggleCampusVoting}
       />
 
       {/* TAB CONTENT */}
@@ -429,6 +444,7 @@ export default function AdminPortal({
           onOpenAddModal={() => setShowAddCampusModal(true)}
           onOpenEditModal={handleOpenEditCampus}
           onDeleteCampus={handleDeleteCampus}
+          onToggleCampusVoting={handleToggleCampusVoting}
         />
       )}
 

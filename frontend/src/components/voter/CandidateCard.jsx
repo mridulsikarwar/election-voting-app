@@ -1,11 +1,16 @@
 import React from 'react';
 
-export default function CandidateCard({ candidate, isSelected, onSelect }) {
+export default function CandidateCard({ candidate, isSelected, onSelect, disabled = false }) {
   return (
     <div 
       className={`candidate-card ${isSelected ? 'selected' : ''}`}
-      onClick={onSelect}
-      style={{ minHeight: '130px', cursor: 'pointer' }}
+      onClick={disabled ? undefined : onSelect}
+      style={{ 
+        minHeight: '130px', 
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.65 : 1,
+        pointerEvents: disabled ? 'none' : 'auto'
+      }}
     >
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
@@ -35,7 +40,7 @@ export default function CandidateCard({ candidate, isSelected, onSelect }) {
           {candidate.email}
         </span>
         <span style={{ fontSize: '0.78rem', fontWeight: 700, color: isSelected ? 'var(--primary)' : 'var(--text-muted)' }}>
-          {isSelected ? '✓ Choice' : 'Click to Pick'}
+          {isSelected ? '✓ Choice' : disabled ? 'Voting Stopped' : 'Click to Pick'}
         </span>
       </div>
     </div>

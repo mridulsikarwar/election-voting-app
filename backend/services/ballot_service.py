@@ -50,10 +50,13 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
         })
 
     all_campus_voted = (len(campus_clubs) > 0 and len(voted_club_ids) == len(campus_clubs))
+    is_voting_active = bool(campus_info.get("is_voting_active", 1) == 1) if campus_info else False
 
     return {
         "success": True,
         "is_eligible": True,
+        "is_voting_active": is_voting_active,
+        "voting_status": "active" if is_voting_active else "stopped",
         "student": {
             "enrollment_id": student["enrollment_id"],
             "name": extra_profile.get("name") if extra_profile and extra_profile.get("name") else student["name"],

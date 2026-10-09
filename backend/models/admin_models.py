@@ -31,6 +31,7 @@ class AddCampusRequest(BaseModel):
     code: str
     location: Optional[str] = None
     description: Optional[str] = None
+    is_voting_active: Optional[int] = 1
 
 
 class UpdateCampusRequest(BaseModel):
@@ -39,6 +40,11 @@ class UpdateCampusRequest(BaseModel):
     location: Optional[str] = None
     description: Optional[str] = None
     is_active: Optional[int] = None
+    is_voting_active: Optional[int] = None
+
+
+class ToggleCampusVotingRequest(BaseModel):
+    is_voting_active: Optional[int] = None
 
 
 class AddClubRequest(BaseModel):

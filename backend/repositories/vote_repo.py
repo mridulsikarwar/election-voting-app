@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Optional, List, Dict, Any
 from core.database import get_db
 from repositories.student_repo import get_student_by_email_or_id
+from repositories.campus_repo import get_campus_by_id
 from repositories.club_repo import get_club_by_id
 from repositories.candidate_repo import get_candidate_by_id
 
@@ -13,9 +14,8 @@ def has_student_voted_in_club(student_id: str, club_id: str) -> bool:
     """
     with get_db() as conn:
         row = conn.execute("""
-            SELECT 1 FROM votes v
-            JOIN candidates c ON v.candidate_id = c.id
-            WHERE LOWER(v.student_id) = LOWER(?) AND c.club_id = ?
+            SELECT 1 FROM votes
+            WHERE LOWER(student_id) = LOWER(?) AND club_id = ?
         """, (student_id.strip(), club_id.strip())).fetchone()
         return bool(row)
 
@@ -25,9 +25,10 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
     Atomically cast multiple club selections in one seamless submission.
     Validates:
       1. Student exists and identifies their registered campus.
-      2. Every selected club and candidate belongs to the student's registered campus.
-      3. Student has not already voted in any of the selected clubs.
-      4. Single atomic SQLite transaction increments counters and records vote logs.
+      2. Campus voting status is ACTIVE (started) - prevents voting if campus voting is stopped.
+      3. Every selected club and candidate belongs to the student's registered campus.
+      4. Student has not already voted in any of the selected clubs.
+      5. Single atomic SQLite transaction increments candidate counters and records anonymized participation audit logs.
     """
     student = get_student_by_email_or_id(student_identifier)
     if not student:
@@ -37,6 +38,12 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
         raise ValueError("NO_VOTES: No club candidate selections were provided.")
 
     student_campus = student["campus"].strip()
+    
+    # Check campus voting status (Start/Stop Voting per campus)
+    campus_info = get_campus_by_id(student_campus)
+    if not campus_info or campus_info.get("is_voting_active", 1) == 0:
+        raise ValueError(f"VOTING_STOPPED: Voting is currently stopped for '{student_campus}'. Please contact the election administrator to start voting.")
+
     student_enrollment = student["enrollment_id"]
     now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -86,6 +93,8 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
         })
 
     # Step 2: Atomic SQLite Transaction
+    # Ballot Secrecy: candidate_id is stored in SQLite for vote bank synchronization & reversals,
+    # but is strictly omitted from audit log endpoints and audit views.
     receipt_codes = []
     ballot_details = []
 
@@ -93,9 +102,9 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
         for v in validated_votes:
             vote_id = f"VOTE-{int(datetime.now().timestamp() * 1000)}-{uuid.uuid4().hex[:6].upper()}"
             conn.execute("""
-                INSERT INTO votes (id, student_id, candidate_id, created_at)
-                VALUES (?, ?, ?, ?)
-            """, (vote_id, student_enrollment, v["candidate_id"], now_iso))
+                INSERT INTO votes (id, student_id, club_id, candidate_id, created_at)
+                VALUES (?, ?, ?, ?, ?)
+            """, (vote_id, student_enrollment, v["club_id"], v["candidate_id"], now_iso))
 
             conn.execute("""
                 UPDATE candidates
@@ -149,9 +158,90 @@ def cast_vote(student_id: str, candidate_id: str) -> Dict[str, Any]:
     return multi_res["ballots"][0]
 
 
+def reset_voter_votes(student_identifier: str, club_id: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Reset and revoke votes cast by a specific voter (student).
+    1. Finds all votes cast by the voter (optionally filtered by club).
+    2. Decrements the candidate's vote count in the candidate vote bank for each vote.
+    3. Deletes the vote records from the votes table so the voter can vote again.
+    """
+    student = get_student_by_email_or_id(student_identifier)
+    enrollment_id = student["enrollment_id"] if student else student_identifier.strip()
+
+    with get_db() as conn:
+        query = "SELECT id, student_id, club_id, candidate_id FROM votes WHERE LOWER(student_id) = LOWER(?)"
+        params = [enrollment_id]
+        if club_id:
+            query += " AND club_id = ?"
+            params.append(club_id.strip())
+
+        votes_to_reset = conn.execute(query, params).fetchall()
+        if not votes_to_reset:
+            return {
+                "success": False,
+                "deleted_count": 0,
+                "message": f"No active votes found for student '{enrollment_id}'."
+            }
+
+        decremented_candidates = []
+        for vote in votes_to_reset:
+            cand_id = vote["candidate_id"]
+            if cand_id:
+                conn.execute("""
+                    UPDATE candidates
+                    SET votes_count = MAX(0, votes_count - 1)
+                    WHERE id = ?
+                """, (cand_id,))
+                decremented_candidates.append(cand_id)
+
+            conn.execute("DELETE FROM votes WHERE id = ?", (vote["id"],))
+
+        conn.commit()
+
+        voter_display = f"{student['name']} ({enrollment_id})" if student else enrollment_id
+        return {
+            "success": True,
+            "student_id": enrollment_id,
+            "student_name": student["name"] if student else None,
+            "deleted_count": len(votes_to_reset),
+            "decremented_candidates_count": len(decremented_candidates),
+            "message": f"Successfully reset {len(votes_to_reset)} vote(s) for voter '{voter_display}'. Candidate vote banks have been deducted and the voter is now eligible to vote again."
+        }
+
+
+def reset_vote_by_id(vote_id: str) -> Dict[str, Any]:
+    """
+    Reset a single vote ballot by its unique receipt code.
+    Decrements the candidate vote count in the candidate vote bank and removes the vote.
+    """
+    with get_db() as conn:
+        vote = conn.execute("SELECT * FROM votes WHERE id = ?", (vote_id.strip(),)).fetchone()
+        if not vote:
+            return {"success": False, "message": f"Vote receipt '{vote_id}' not found."}
+
+        cand_id = vote["candidate_id"]
+        if cand_id:
+            conn.execute("""
+                UPDATE candidates
+                SET votes_count = MAX(0, votes_count - 1)
+                WHERE id = ?
+            """, (cand_id,))
+
+        conn.execute("DELETE FROM votes WHERE id = ?", (vote_id.strip(),))
+        conn.commit()
+
+        return {
+            "success": True,
+            "vote_id": vote_id,
+            "student_id": vote["student_id"],
+            "club_id": vote["club_id"],
+            "message": f"Vote receipt '{vote_id}' has been reset and candidate vote bank updated. Voter can vote again in this club."
+        }
+
+
 def get_all_votes_with_details(campus: Optional[str] = None) -> List[Dict[str, Any]]:
     """
-    Fetch comprehensive audit logs with voter and candidate details, optionally filtered by campus.
+    Fetch comprehensive audit logs with voter and club details (strictly anonymized: candidate choice is not stored/revealed).
     """
     with get_db() as conn:
         query = """
@@ -162,17 +252,43 @@ def get_all_votes_with_details(campus: Optional[str] = None) -> List[Dict[str, A
                 s.email AS student_email,
                 s.department AS student_department,
                 s.campus AS student_campus,
-                c.club_id,
+                v.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
-                c.id AS candidate_id,
-                cand_s.name AS candidate_name,
                 v.created_at AS voted_at
             FROM votes v
             JOIN students s ON v.student_id = s.enrollment_id
-            JOIN candidates c ON v.candidate_id = c.id
-            JOIN students cand_s ON c.student_id = cand_s.enrollment_id
-            JOIN clubs cl ON c.club_id = cl.id
+            JOIN clubs cl ON v.club_id = cl.id
+        """
+        params = []
+        if campus:
+            query += " WHERE LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?)"
+            params.extend([campus.strip(), campus.strip()])
+        query += " ORDER BY v.created_at DESC"
+        rows = conn.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
+
+def get_voters_turnout_records(campus: Optional[str] = None) -> List[Dict[str, Any]]:
+    """
+    Fetch distinct voters who have cast ballots with their participation summary.
+    """
+    with get_db() as conn:
+        query = """
+            SELECT 
+                v.id AS vote_id,
+                v.student_id,
+                s.name AS student_name,
+                s.email AS student_email,
+                s.department AS student_department,
+                s.campus AS student_campus,
+                v.club_id,
+                cl.name AS club_name,
+                cl.campus AS club_campus,
+                v.created_at AS voted_at
+            FROM votes v
+            JOIN students s ON v.student_id = s.enrollment_id
+            JOIN clubs cl ON v.club_id = cl.id
         """
         params = []
         if campus:
@@ -191,8 +307,7 @@ def get_total_votes_count(campus: Optional[str] = None) -> int:
         if campus:
             row = conn.execute("""
                 SELECT COUNT(*) AS count FROM votes v
-                JOIN candidates c ON v.candidate_id = c.id
-                JOIN clubs cl ON c.club_id = cl.id
+                JOIN clubs cl ON v.club_id = cl.id
                 WHERE LOWER(cl.campus) = LOWER(?)
             """, (campus.strip(),)).fetchone()
         else:

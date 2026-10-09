@@ -46,5 +46,40 @@ export const superadminApi = {
   deleteRequest: (ticketId) =>
     apiClient(`/api/superadmin/requests/${ticketId}`, {
       method: 'DELETE'
-    })
+    }),
+
+  // Voter Turnout & Vote Reset Management
+  getVoterTurnouts: (campus = '') => {
+    const query = campus ? `?campus=${encodeURIComponent(campus)}` : '';
+    return apiClient(`/api/superadmin/voter-turnouts${query}`);
+  },
+
+  resetVoterVotes: (studentId, clubId = '') => {
+    const query = clubId ? `?club_id=${encodeURIComponent(clubId)}` : '';
+    return apiClient(`/api/superadmin/voters/${encodeURIComponent(studentId)}/reset-votes${query}`, {
+      method: 'POST'
+    });
+  },
+
+  resetVoteById: (voteId) =>
+    apiClient(`/api/superadmin/votes/${encodeURIComponent(voteId)}/reset`, {
+      method: 'POST'
+    }),
+
+  // Candidate Listing
+  getCandidates: (campus = '') => {
+    const query = campus ? `?campus=${encodeURIComponent(campus)}` : '';
+    return apiClient(`/api/superadmin/candidates${query}`);
+  },
+
+  // Campus Voting Control
+  getCampuses: (activeOnly = false) =>
+    apiClient(`/api/superadmin/campuses?active_only=${activeOnly}`),
+
+  toggleCampusVoting: (campusId, isVotingActive = null) => {
+    const query = isVotingActive !== null ? `?is_voting_active=${isVotingActive ? 1 : 0}` : '';
+    return apiClient(`/api/superadmin/campuses/${campusId}/toggle-voting${query}`, {
+      method: 'POST'
+    });
+  }
 };

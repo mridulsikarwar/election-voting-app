@@ -61,9 +61,16 @@ def init_db():
                 location TEXT,
                 description TEXT,
                 is_active INTEGER NOT NULL DEFAULT 1,
+                is_voting_active INTEGER NOT NULL DEFAULT 1,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
         """)
+
+        # Migration check for existing campuses table columns
+        cursor.execute("PRAGMA table_info(campuses);")
+        campus_cols = [r["name"] for r in cursor.fetchall()]
+        if "is_voting_active" not in campus_cols:
+            cursor.execute("ALTER TABLE campuses ADD COLUMN is_voting_active INTEGER NOT NULL DEFAULT 1;")
 
         # 4. Students Table
         cursor.execute("""
@@ -102,26 +109,49 @@ def init_db():
             );
         """)
 
-        # 7. Votes Table
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS votes (
-                id TEXT PRIMARY KEY,
-                student_id TEXT NOT NULL,
-                candidate_id TEXT NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (student_id) REFERENCES students(enrollment_id) ON DELETE RESTRICT,
-                FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE RESTRICT
-            );
-        """)
+        # 7. Votes Table (Stores vote participation and candidate reference for vote bank management, while audit logs omit candidate info)
+        cursor.execute("PRAGMA table_info(votes);")
+        vote_table_info = cursor.fetchall()
+        
+        if not vote_table_info:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS votes (
+                    id TEXT PRIMARY KEY,
+                    student_id TEXT NOT NULL,
+                    club_id TEXT NOT NULL,
+                    candidate_id TEXT,
+                    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (student_id) REFERENCES students(enrollment_id) ON DELETE RESTRICT,
+                    FOREIGN KEY (club_id) REFERENCES clubs(id) ON DELETE RESTRICT,
+                    FOREIGN KEY (candidate_id) REFERENCES candidates(id) ON DELETE SET NULL
+                );
+            """)
+        else:
+            vote_cols = [r["name"] for r in vote_table_info]
+            if "club_id" not in vote_cols:
+                cursor.execute("ALTER TABLE votes ADD COLUMN club_id TEXT;")
+            if "candidate_id" not in vote_cols:
+                cursor.execute("ALTER TABLE votes ADD COLUMN candidate_id TEXT;")
 
         # Indexes
+        cursor.execute("DROP TRIGGER IF EXISTS trigger_enforce_one_vote_per_club;")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_candidates_club ON candidates(club_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_student ON votes(student_id);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_club ON votes(club_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_candidate ON votes(candidate_id);")
+        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_votes_student_club ON votes(student_id, club_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_students_campus ON students(campus);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_clubs_campus ON clubs(campus);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_campuses_name ON campuses(name);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_admins_email ON admins(email);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_admin_requests_email ON admin_requests(email);")
+
+        # Auto-reconcile and heal candidate vote banks with real immutable votes audit table
+        cursor.execute("""
+            UPDATE candidates
+            SET votes_count = COALESCE((
+                SELECT COUNT(*) FROM votes v WHERE v.candidate_id = candidates.id
+            ), 0);
+        """)
 
         conn.commit()

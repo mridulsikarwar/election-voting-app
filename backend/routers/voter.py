@@ -152,7 +152,7 @@ def cast_multi_vote_endpoint(req: CastMultiVoteRequest):
         err_msg = str(ve)
         if "DUPLICATE_VOTE" in err_msg:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=err_msg)
-        elif "CAMPUS_ACCESS_DENIED" in err_msg:
+        elif "CAMPUS_ACCESS_DENIED" in err_msg or "VOTING_STOPPED" in err_msg:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=err_msg)
         elif "STUDENT_NOT_FOUND" in err_msg or "CANDIDATE_NOT_FOUND" in err_msg or "CLUB_NOT_FOUND" in err_msg:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=err_msg)
@@ -195,7 +195,7 @@ def cast_vote_endpoint(req: CastVoteRequest):
         err_msg = str(ve)
         if "DUPLICATE_VOTE" in err_msg:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=err_msg)
-        elif "CAMPUS_ACCESS_DENIED" in err_msg:
+        elif "CAMPUS_ACCESS_DENIED" in err_msg or "VOTING_STOPPED" in err_msg:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=err_msg)
         elif "STUDENT_NOT_FOUND" in err_msg or "CANDIDATE_NOT_FOUND" in err_msg:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=err_msg)

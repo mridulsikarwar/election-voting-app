@@ -18,7 +18,10 @@ import {
   Key,
   Save,
   Globe,
-  Sliders
+  Sliders,
+  RotateCcw,
+  UserX,
+  Vote
 } from 'lucide-react';
 import { superadminApi } from './api/superadminApi';
 import AlertBanner from './components/common/AlertBanner';
@@ -26,15 +29,19 @@ import AlertBanner from './components/common/AlertBanner';
 const DEFAULT_CLIENT_ID = '374708726653-rl5217itnoic8sdm0ql2952ggqpn7qtv.apps.googleusercontent.com';
 
 export default function SuperadminApp() {
-  const [activeTab, setActiveTab] = useState('admins'); // 'admins' | 'requests' | 'settings'
+  const [activeTab, setActiveTab] = useState('admins'); // 'admins' | 'requests' | 'voters' | 'settings'
   const [admins, setAdmins] = useState([]);
   const [requests, setRequests] = useState([]);
+  const [voterTurnouts, setVoterTurnouts] = useState([]);
+  const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState(null);
 
   // Search & Filter state
   const [adminSearch, setAdminSearch] = useState('');
   const [ticketStatusFilter, setTicketStatusFilter] = useState('all');
+  const [voterSearch, setVoterSearch] = useState('');
+  const [voterCampusFilter, setVoterCampusFilter] = useState('all');
 
   // Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -42,8 +49,9 @@ export default function SuperadminApp() {
   const [newAdminName, setNewAdminName] = useState('');
   const [newAdminRole, setNewAdminRole] = useState('admin');
 
-  // Edit Admin Modal State
-  const [editingAdmin, setEditingAdmin] = useState(null);
+  // Voter Vote Reset Modal State
+  const [voterToReset, setVoterToReset] = useState(null);
+  const [resettingVote, setResettingVote] = useState(false);
 
   // Google OAuth Settings State
   const [googleClientId, setGoogleClientId] = useState(() => {
@@ -56,7 +64,7 @@ export default function SuperadminApp() {
 
   const triggerAlert = (type, message) => {
     setAlert({ type, message });
-    setTimeout(() => setAlert(null), 4000);
+    setTimeout(() => setAlert(null), 4500);
   };
 
   const handleSaveSettings = (e) => {
@@ -81,13 +89,15 @@ export default function SuperadminApp() {
     } catch {}
   };
 
-  // Fetch all admins and request tickets
+  // Fetch all admins, request tickets, voter turnouts, and candidates
   const loadData = async () => {
     setLoading(true);
     try {
-      const [adminsRes, requestsRes] = await Promise.all([
+      const [adminsRes, requestsRes, turnoutsRes, candidatesRes] = await Promise.all([
         superadminApi.getAdmins(),
-        superadminApi.getRequests()
+        superadminApi.getRequests(),
+        superadminApi.getVoterTurnouts(),
+        superadminApi.getCandidates()
       ]);
 
       if (adminsRes.success) {
@@ -95,6 +105,12 @@ export default function SuperadminApp() {
       }
       if (requestsRes.success) {
         setRequests(requestsRes.tickets || []);
+      }
+      if (turnoutsRes.success) {
+        setVoterTurnouts(turnoutsRes.turnouts || []);
+      }
+      if (candidatesRes.success) {
+        setCandidates(candidatesRes.candidates || []);
       }
     } catch (err) {
       console.error('Error fetching superadmin data:', err);
@@ -218,6 +234,32 @@ export default function SuperadminApp() {
     }
   };
 
+  // Reset Voter Vote Handler (deducts from candidate vote bank and restores voter eligibility)
+  const handleConfirmResetVoterVote = async () => {
+    if (!voterToReset) return;
+    setResettingVote(true);
+    try {
+      let data;
+      if (voterToReset.vote_id) {
+        data = await superadminApi.resetVoteById(voterToReset.vote_id);
+      } else {
+        data = await superadminApi.resetVoterVotes(voterToReset.student_id);
+      }
+
+      if (data.success) {
+        triggerAlert('success', `✓ ${data.message}`);
+        setVoterToReset(null);
+        loadData();
+      } else {
+        triggerAlert('error', data.detail || data.message || 'Failed to reset voter vote.');
+      }
+    } catch (err) {
+      triggerAlert('error', err.message || 'Error resetting voter vote.');
+    } finally {
+      setResettingVote(false);
+    }
+  };
+
   // Filtered lists with robust null safety
   const filteredAdmins = admins.filter(a => {
     const email = a?.email || '';
@@ -233,6 +275,31 @@ export default function SuperadminApp() {
     return (r?.status || '').toLowerCase() === ticketStatusFilter.toLowerCase();
   });
 
+  // Extract unique campus names from voter turnouts
+  const voterCampuses = Array.from(
+    new Set(voterTurnouts.map(v => v.student_campus || v.club_campus).filter(Boolean))
+  );
+
+  const filteredTurnouts = voterTurnouts.filter(v => {
+    const name = v?.student_name || '';
+    const sid = v?.student_id || '';
+    const email = v?.student_email || '';
+    const club = v?.club_name || '';
+    const campus = v?.student_campus || v?.club_campus || '';
+    const vid = v?.vote_id || '';
+    const search = (voterSearch || '').toLowerCase();
+    const matchesSearch = name.toLowerCase().includes(search) || 
+                          sid.toLowerCase().includes(search) || 
+                          email.toLowerCase().includes(search) || 
+                          club.toLowerCase().includes(search) ||
+                          campus.toLowerCase().includes(search) ||
+                          vid.toLowerCase().includes(search);
+    const matchesCampus = voterCampusFilter === 'all' || campus.toLowerCase() === voterCampusFilter.toLowerCase();
+    return matchesSearch && matchesCampus;
+  });
+
+  const totalCandidateVotes = candidates.reduce((sum, c) => sum + (c.votes_count || 0), 0);
+
   return (
     <div className="app-page-layout" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-body)' }}>
       {/* SUPERADMIN PORTAL HEADER */}
@@ -244,7 +311,7 @@ export default function SuperadminApp() {
             </div>
             <div>
               <h1 className="brand-title">Superadmin Management Portal</h1>
-              <div className="brand-subtitle">Standalone Port 5174 • Master Admin Email Registry & Access Request Desk</div>
+              <div className="brand-subtitle">Standalone Port 5174 • Master Admin Registry, Voter Vote Reset & Access Desk</div>
             </div>
           </div>
 
@@ -274,7 +341,7 @@ export default function SuperadminApp() {
           {/* Top Quick Stats Grid */}
           <div className="stats-grid">
             <div className="stat-card">
-              <div className="stat-title">Authorized Admin Google Accounts</div>
+              <div className="stat-title">Authorized Admin Accounts</div>
               <div className="stat-value" style={{ color: 'var(--primary)' }}>{admins.length}</div>
             </div>
             <div className="stat-card">
@@ -284,8 +351,12 @@ export default function SuperadminApp() {
               </div>
             </div>
             <div className="stat-card">
-              <div className="stat-title">Total Requests Processed</div>
-              <div className="stat-value" style={{ color: 'var(--success)' }}>{requests.length}</div>
+              <div className="stat-title">Total Ballots Cast by Voters</div>
+              <div className="stat-value" style={{ color: 'var(--primary)' }}>{voterTurnouts.length}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-title">Total Votes in Candidate Bank</div>
+              <div className="stat-value" style={{ color: 'var(--success)' }}>{totalCandidateVotes}</div>
             </div>
           </div>
 
@@ -304,7 +375,14 @@ export default function SuperadminApp() {
                 className={`nav-tab-btn ${activeTab === 'requests' ? 'active' : ''}`}
                 onClick={() => setActiveTab('requests')}
               >
-                <Mail size={15} /> Access Request Tickets {pendingRequestsCount > 0 && <span style={{ background: 'var(--danger)', color: '#fff', borderRadius: '10px', padding: '1px 6px', fontSize: '0.7rem' }}>{pendingRequestsCount}</span>}
+                <Mail size={15} /> Access Requests {pendingRequestsCount > 0 && <span style={{ background: 'var(--danger)', color: '#fff', borderRadius: '10px', padding: '1px 6px', fontSize: '0.7rem' }}>{pendingRequestsCount}</span>}
+              </button>
+              <button 
+                type="button"
+                className={`nav-tab-btn ${activeTab === 'voters' ? 'active' : ''}`}
+                onClick={() => setActiveTab('voters')}
+              >
+                <RotateCcw size={15} /> Reset Voter Ballots ({voterTurnouts.length})
               </button>
               <button 
                 type="button"
@@ -559,7 +637,110 @@ export default function SuperadminApp() {
             </div>
           )}
 
-          {/* ================= TAB 3: GOOGLE OAUTH & SYSTEM SETTINGS ================= */}
+          {/* ================= TAB 3: VOTER VOTE RESET & TURNOUT MANAGEMENT ================= */}
+          {activeTab === 'voters' && (
+            <div className="clean-card" style={{ padding: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '1rem' }}>
+                <div>
+                  <h2 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Voter Ballot Records & Vote Reset</h2>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                    Resetting a voter's vote removes their cast ballot, restores their voting eligibility, and automatically deducts the vote from the candidate's vote bank (ballot secrecy is maintained in audit logs).
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  {voterCampuses.length > 0 && (
+                    <select
+                      className="form-control"
+                      value={voterCampusFilter}
+                      onChange={(e) => setVoterCampusFilter(e.target.value)}
+                      style={{ fontSize: '0.8rem', padding: '5px 10px', minWidth: '150px' }}
+                    >
+                      <option value="all">All Campuses</option>
+                      {voterCampuses.map(campus => (
+                        <option key={campus} value={campus}>{campus}</option>
+                      ))}
+                    </select>
+                  )}
+
+                  <div style={{ position: 'relative', width: '240px' }}>
+                    <Search size={14} style={{ position: 'absolute', left: '8px', top: '9px', color: 'var(--text-muted)' }} />
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder="Search voter, receipt, club..."
+                      value={voterSearch}
+                      onChange={(e) => setVoterSearch(e.target.value)}
+                      style={{ paddingLeft: '28px', fontSize: '0.8rem' }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="table-responsive">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Receipt Code</th>
+                      <th>Student ID</th>
+                      <th>Voter Name</th>
+                      <th>Department</th>
+                      <th>Campus</th>
+                      <th>Club Election</th>
+                      <th>Timestamp</th>
+                      <th style={{ textAlign: 'right' }}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTurnouts.length > 0 ? (
+                      filteredTurnouts.map((v) => (
+                        <tr key={v.vote_id}>
+                          <td><code style={{ color: 'var(--success)' }}>{v.vote_id}</code></td>
+                          <td><strong>{v.student_id}</strong></td>
+                          <td>
+                            <div>{v.student_name}</div>
+                            {v.student_email && (
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{v.student_email}</div>
+                            )}
+                          </td>
+                          <td>{v.student_department || '—'}</td>
+                          <td>📍 {v.student_campus}</td>
+                          <td><span style={{ fontWeight: 600 }}>{v.club_name}</span></td>
+                          <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            {v.voted_at || '—'}
+                          </td>
+                          <td style={{ textAlign: 'right' }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary"
+                              onClick={() => setVoterToReset(v)}
+                              style={{ 
+                                padding: '4px 10px', 
+                                fontSize: '0.75rem', 
+                                color: 'var(--warning)', 
+                                borderColor: 'var(--warning-border)' 
+                              }}
+                              title={`Reset vote for ${v.student_name} in ${v.club_name}`}
+                            >
+                              <RotateCcw size={13} /> Reset Voter's Vote
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                          No voter ballots matching query.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* ================= TAB 4: GOOGLE OAUTH & SYSTEM SETTINGS ================= */}
           {activeTab === 'settings' && (
             <div className="clean-card" style={{ padding: '1.5rem', maxWidth: '750px', margin: '0 auto' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1.25rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-subtle)' }}>
@@ -712,6 +893,72 @@ export default function SuperadminApp() {
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {/* ================= MODAL: RESET VOTER VOTE CONFIRMATION ================= */}
+          {voterToReset && (
+            <div className="modal-overlay">
+              <div className="modal-card" style={{ maxWidth: '480px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem', color: 'var(--warning)' }}>
+                  <RotateCcw size={24} />
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                    Reset Voter Ballot & Deduct Vote Bank
+                  </h3>
+                </div>
+
+                <div style={{ background: 'var(--bg-surface-subtle)', borderRadius: 'var(--radius-md)', padding: '1rem', marginBottom: '1.25rem', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Voter Name:</span>{' '}
+                    <strong style={{ fontSize: '0.95rem' }}>{voterToReset.student_name}</strong>
+                  </div>
+                  <div style={{ marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Student / Enrollment ID:</span>{' '}
+                    <code>{voterToReset.student_id}</code>
+                  </div>
+                  <div style={{ marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Campus Location:</span>{' '}
+                    <span>📍 {voterToReset.student_campus}</span>
+                  </div>
+                  <div style={{ marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Club Election:</span>{' '}
+                    <span style={{ fontWeight: 600 }}>{voterToReset.club_name}</span>
+                  </div>
+                  <div>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Receipt Code:</span>{' '}
+                    <code style={{ color: 'var(--success)' }}>{voterToReset.vote_id}</code>
+                  </div>
+                </div>
+
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', lineHeight: '1.4' }}>
+                  Are you sure you want to reset this voter's ballot? This action will:
+                  <ul style={{ margin: '8px 0 0 1.25rem', padding: 0 }}>
+                    <li><strong>Deduct 1 vote</strong> from the candidate's vote bank.</li>
+                    <li><strong>Restore eligibility</strong> for <strong>{voterToReset.student_name}</strong> to vote again in this election.</li>
+                    <li>Remove the ballot record from turnout logs.</li>
+                  </ul>
+                </p>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setVoterToReset(null)}
+                    disabled={resettingVote}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleConfirmResetVoterVote}
+                    disabled={resettingVote}
+                    style={{ background: 'var(--warning)', borderColor: 'var(--warning)', color: '#000' }}
+                  >
+                    {resettingVote ? 'Resetting...' : 'Yes, Reset Voter Ballot'}
+                  </button>
+                </div>
               </div>
             </div>
           )}

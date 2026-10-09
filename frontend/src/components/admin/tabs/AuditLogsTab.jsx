@@ -10,8 +10,8 @@ export default function AuditLogsTab({
     const q = logSearch.toLowerCase();
     return (l.student_name && l.student_name.toLowerCase().includes(q)) || 
            (l.student_id && l.student_id.toLowerCase().includes(q)) || 
+           (l.student_email && l.student_email.toLowerCase().includes(q)) || 
            (l.club_name && l.club_name.toLowerCase().includes(q)) || 
-           (l.candidate_name && l.candidate_name.toLowerCase().includes(q)) || 
            (l.student_campus && l.student_campus.toLowerCase().includes(q)) ||
            (l.vote_id && l.vote_id.toLowerCase().includes(q));
   });
@@ -22,7 +22,7 @@ export default function AuditLogsTab({
         <div>
           <h3 style={{ fontSize: '1.3rem' }}>🪪 Verified Voter Records & Turnout Log</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-            Immutable database log of individual ballots with receipt codes, voter IDs, and timestamps.
+            Immutable turnout log of student voting participation and receipt codes (strictly anonymized — candidate choices are kept confidential).
           </p>
         </div>
 
@@ -46,9 +46,9 @@ export default function AuditLogsTab({
               <th>Receipt Code</th>
               <th>Student ID</th>
               <th>Voter Name</th>
+              <th>Department</th>
               <th>Campus</th>
               <th>Club Election</th>
-              <th>Candidate Chosen</th>
               <th>Timestamp</th>
             </tr>
           </thead>
@@ -58,17 +58,20 @@ export default function AuditLogsTab({
                 <tr key={log.vote_id}>
                   <td><code style={{ color: 'var(--success)' }}>{log.vote_id}</code></td>
                   <td><strong>{log.student_id}</strong></td>
-                  <td>{log.student_name}</td>
+                  <td>
+                    <div>{log.student_name}</div>
+                    {log.student_email && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{log.student_email}</div>}
+                  </td>
+                  <td>{log.student_department || '—'}</td>
                   <td>📍 {log.student_campus}</td>
-                  <td>{log.club_name}</td>
-                  <td><span style={{ color: 'var(--primary)', fontWeight: 600 }}>{log.candidate_name}</span></td>
+                  <td><span style={{ fontWeight: 600 }}>{log.club_name}</span></td>
                   <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{log.voted_at}</td>
                 </tr>
               ))
             ) : (
               <tr>
                 <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
-                  No vote records matching query.
+                  No vote turnout records matching query.
                 </td>
               </tr>
             )}
