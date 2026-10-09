@@ -5,17 +5,12 @@ from typing import Any, List, Optional
 from config import DB_PATH
 
 DATABASE_URL = os.getenv("DATABASE_URL")
-
-# Check if PostgreSQL is enabled
 IS_POSTGRES = bool(DATABASE_URL and DATABASE_URL.strip().startswith(("postgres://", "postgresql://")))
 
-if IS_POSTGRES:
-    try:
-        import psycopg2
-        import psycopg2.extras
-    except ImportError:
-        psycopg2 = None
-else:
+try:
+    import psycopg2
+    import psycopg2.extras
+except ImportError:
     psycopg2 = None
 
 
@@ -136,15 +131,21 @@ def adapt_sql_for_postgres(sql: str) -> str:
 def get_db():
     """
     Returns a unified database connection:
-    - If DATABASE_URL is set: connects to Render PostgreSQL database.
-    - Otherwise: connects to local SQLite database with WAL mode.
+    - If DATABASE_URL is set and valid: connects to Render PostgreSQL database.
+    - Otherwise: falls back safely to local SQLite database with WAL mode.
     """
-    if IS_POSTGRES and psycopg2:
-        db_url = DATABASE_URL.strip()
-        if db_url.startswith("postgres://"):
-            db_url = db_url.replace("postgres://", "postgresql://", 1)
-        raw_conn = psycopg2.connect(db_url)
-        return PostgresConnection(raw_conn)
+    current_db_url = os.getenv("DATABASE_URL")
+    if current_db_url and current_db_url.strip().startswith(("postgres://", "postgresql://")):
+        try:
+            import psycopg2
+            import psycopg2.extras
+            db_url = current_db_url.strip()
+            if db_url.startswith("postgres://"):
+                db_url = db_url.replace("postgres://", "postgresql://", 1)
+            raw_conn = psycopg2.connect(db_url)
+            return PostgresConnection(raw_conn)
+        except Exception as e:
+            print(f"[DATABASE] PostgreSQL connection failed ({e}). Falling back to SQLite.")
 
     # SQLite fallback
     conn = sqlite3.connect(DB_PATH)
