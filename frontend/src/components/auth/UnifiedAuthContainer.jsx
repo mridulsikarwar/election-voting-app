@@ -37,10 +37,13 @@ export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLog
   });
   const googleBtnRef = useRef(null);
 
-  // Initialize Google Identity Services button on active tab change
+  // Initialize Google Identity Services button on active tab change with retry
   useEffect(() => {
+    let attempts = 0;
     const renderGoogleButton = () => {
+      attempts++;
       if (window.google?.accounts?.id && googleBtnRef.current) {
+        if (!googleClientId) return false;
         try {
           window.google.accounts.id.initialize({
             client_id: googleClientId,
@@ -58,15 +61,22 @@ export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLog
             logo_alignment: 'left',
             width: 260,
           });
+          return true;
         } catch (e) {
           console.warn('Google Identity Services warning:', e);
         }
       }
+      return false;
     };
 
     renderGoogleButton();
-    const timer = setTimeout(renderGoogleButton, 250);
-    return () => clearTimeout(timer);
+    const interval = setInterval(() => {
+      if (renderGoogleButton() || attempts >= 20) {
+        clearInterval(interval);
+      }
+    }, 350);
+
+    return () => clearInterval(interval);
   }, [role, googleClientId]);
 
   // Handle Response from Google OAuth Popup
@@ -84,12 +94,37 @@ export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLog
 
   // Trigger Google Sign In Prompt
   const triggerGoogleSignIn = () => {
+    if (!googleClientId) {
+      const enteredId = window.prompt(
+        'Google Client ID is missing. Please enter your Google OAuth Client ID (or set VITE_GOOGLE_CLIENT_ID in Vercel Environment Variables and Redeploy):',
+        googleClientId || ''
+      );
+      if (enteredId && enteredId.trim()) {
+        localStorage.setItem('google_client_id', enteredId.trim());
+        setGoogleClientId(enteredId.trim());
+        setErrorMsg('');
+        setSuccessMsg('Google Client ID saved! Click Sign in again.');
+      } else {
+        setErrorMsg('Please configure VITE_GOOGLE_CLIENT_ID in Vercel settings and Redeploy.');
+      }
+      return;
+    }
+
     if (window.google?.accounts?.id) {
       try {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: handleGoogleResponse,
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
         window.google.accounts.id.prompt();
       } catch (e) {
         console.warn('Google prompt warning:', e);
+        setErrorMsg('Unable to open Google prompt: ' + (e.message || String(e)));
       }
+    } else {
+      setErrorMsg('Google Identity Services are still downloading from Google CDN. Please check your internet connection and refresh.');
     }
   };
 
