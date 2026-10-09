@@ -18,30 +18,48 @@ export default function App() {
     }
   });
 
+  const [studentData, setStudentData] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem('studentData');
+      if (!raw || raw === 'undefined' || raw === 'null') return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch {
+      sessionStorage.removeItem('studentData');
+      return null;
+    }
+  });
+
   const [authMode, setAuthMode] = useState(() => {
     try {
-      const raw = sessionStorage.getItem('adminToken');
-      if (!raw || raw === 'undefined' || raw === 'null') return 'unauthenticated';
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return 'teacher';
-      sessionStorage.removeItem('adminToken');
+      const adminRaw = sessionStorage.getItem('adminToken');
+      if (adminRaw && adminRaw !== 'undefined' && adminRaw !== 'null') {
+        const parsed = JSON.parse(adminRaw);
+        if (parsed && typeof parsed === 'object') return 'teacher';
+      }
+      const studentRaw = sessionStorage.getItem('studentData');
+      if (studentRaw && studentRaw !== 'undefined' && studentRaw !== 'null') {
+        const parsed = JSON.parse(studentRaw);
+        if (parsed && typeof parsed === 'object') return 'student';
+      }
       return 'unauthenticated';
     } catch {
       sessionStorage.removeItem('adminToken');
+      sessionStorage.removeItem('studentData');
       return 'unauthenticated';
     }
   });
 
-  const [studentData, setStudentData] = useState(null);
-
   // Handler for student login success via Google SSO
   const handleStudentLoginSuccess = (payload) => {
+    sessionStorage.setItem('studentData', JSON.stringify(payload));
     setStudentData(payload);
     setAuthMode('student');
   };
 
   // Handler for teacher/admin login success
   const handleAdminLoginSuccess = (admin) => {
+    sessionStorage.setItem('adminToken', JSON.stringify(admin));
     setAdminUser(admin);
     setAuthMode('teacher');
   };
@@ -49,6 +67,7 @@ export default function App() {
   // Sign out / return to unified auth container
   const handleSignOut = () => {
     sessionStorage.removeItem('adminToken');
+    sessionStorage.removeItem('studentData');
     setStudentData(null);
     setAdminUser(null);
     setAuthMode('unauthenticated');

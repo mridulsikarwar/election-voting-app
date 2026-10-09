@@ -74,11 +74,15 @@ export default function VoterPortal({
         if (data && typeof data.is_voting_active !== 'undefined') {
           setIsVotingActive(data.is_voting_active !== false && data.is_voting_active !== 0);
         }
+        if (data && data.ballot_clubs) {
+          setBallotClubs(data.ballot_clubs);
+        }
       } catch {
         // Silently skip transient polling errors
       }
     };
 
+    checkCampusVotingStatus();
     const interval = setInterval(checkCampusVotingStatus, 3000);
     return () => clearInterval(interval);
   }, [currentStep, studentProfile]);
