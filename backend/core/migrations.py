@@ -146,6 +146,11 @@ def init_db():
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_admins_email ON admins(email);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_admin_requests_email ON admin_requests(email);")
 
+        conn.commit()
+
+        # Seed default data on fresh deployments (e.g. Render / Cloud)
+        seed_initial_data(conn)
+
         # Auto-reconcile and heal candidate vote banks with real immutable votes audit table
         cursor.execute("""
             UPDATE candidates
@@ -155,3 +160,70 @@ def init_db():
         """)
 
         conn.commit()
+
+
+def seed_initial_data(conn):
+    """
+    Automatically populates default campuses, clubs, students, admins, and candidates
+    if the database is initialized fresh on a new cloud deployment (e.g. Render).
+    """
+    import os
+    import json
+    cursor = conn.cursor()
+
+    seed_file = os.path.join(os.path.dirname(__file__), "initial_seed.json")
+    if not os.path.exists(seed_file):
+        return
+
+    try:
+        with open(seed_file, "r") as f:
+            seed_data = json.load(f)
+
+        # 1. Admins
+        cursor.execute("SELECT COUNT(*) AS count FROM admins")
+        if cursor.fetchone()["count"] == 0 and "admins" in seed_data:
+            for a in seed_data["admins"]:
+                cursor.execute("""
+                    INSERT OR IGNORE INTO admins (id, email, full_name, role, is_active)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (a["id"], a["email"], a.get("full_name"), a.get("role", "admin"), a.get("is_active", 1)))
+
+        # 2. Campuses
+        cursor.execute("SELECT COUNT(*) AS count FROM campuses")
+        if cursor.fetchone()["count"] == 0 and "campuses" in seed_data:
+            for c in seed_data["campuses"]:
+                cursor.execute("""
+                    INSERT OR IGNORE INTO campuses (id, name, code, location, description, is_active, is_voting_active)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, (c["id"], c["name"], c["code"], c.get("location"), c.get("description"), c.get("is_active", 1), c.get("is_voting_active", 1)))
+
+        # 3. Clubs
+        cursor.execute("SELECT COUNT(*) AS count FROM clubs")
+        if cursor.fetchone()["count"] == 0 and "clubs" in seed_data:
+            for cl in seed_data["clubs"]:
+                cursor.execute("""
+                    INSERT OR IGNORE INTO clubs (id, name, campus, description, is_active)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (cl["id"], cl["name"], cl["campus"], cl.get("description"), cl.get("is_active", 1)))
+
+        # 4. Students
+        cursor.execute("SELECT COUNT(*) AS count FROM students")
+        if cursor.fetchone()["count"] == 0 and "students" in seed_data:
+            for s in seed_data["students"]:
+                cursor.execute("""
+                    INSERT OR IGNORE INTO students (enrollment_id, name, email, department, campus)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (s["enrollment_id"], s["name"], s["email"], s.get("department"), s["campus"]))
+
+        # 5. Candidates
+        cursor.execute("SELECT COUNT(*) AS count FROM candidates")
+        if cursor.fetchone()["count"] == 0 and "candidates" in seed_data:
+            for cand in seed_data["candidates"]:
+                cursor.execute("""
+                    INSERT OR IGNORE INTO candidates (id, student_id, club_id, votes_count)
+                    VALUES (?, ?, ?, ?)
+                """, (cand["id"], cand["student_id"], cand["club_id"], 0))
+
+        conn.commit()
+    except Exception as e:
+        print(f"Warning: Initial seeding encountered an error: {e}")
