@@ -53,9 +53,6 @@ def add_admin(email: str, full_name: Optional[str] = None, role: str = "admin") 
     name = full_name.strip() if full_name and full_name.strip() else clean_email.split("@")[0].replace(".", " ").title()
 
     with get_db() as conn:
-        # Check existing table columns
-        cols = [r["name"] for r in conn.execute("PRAGMA table_info(admins)").fetchall()]
-        
         # Check if already exists
         existing = conn.execute("SELECT id FROM admins WHERE LOWER(email) = ?", (clean_email,)).fetchone()
         if existing:
@@ -65,17 +62,10 @@ def add_admin(email: str, full_name: Optional[str] = None, role: str = "admin") 
             )
             admin_id = existing["id"]
         else:
-            if "username" in cols and "password_hash" in cols:
-                conn.execute(
-                    """INSERT INTO admins (id, username, password_hash, email, full_name, role, is_active) 
-                       VALUES (?, ?, 'oauth_managed', ?, ?, ?, 1)""",
-                    (admin_id, clean_email.split('@')[0], clean_email, name, role)
-                )
-            else:
-                conn.execute(
-                    """INSERT INTO admins (id, email, full_name, role, is_active) VALUES (?, ?, ?, ?, 1)""",
-                    (admin_id, clean_email, name, role)
-                )
+            conn.execute(
+                """INSERT INTO admins (id, email, full_name, role, is_active) VALUES (?, ?, ?, ?, 1)""",
+                (admin_id, clean_email, name, role)
+            )
         conn.commit()
 
         row = conn.execute("SELECT id, email, full_name, role, is_active, created_at FROM admins WHERE id = ?", (admin_id,)).fetchone()
@@ -179,22 +169,15 @@ def approve_admin_request(ticket_id: str) -> Optional[Dict[str, Any]]:
         name = ticket["name"]
 
         # Add or activate admin
-        cols = [r["name"] for r in conn.execute("PRAGMA table_info(admins)").fetchall()]
         existing_admin = conn.execute("SELECT id FROM admins WHERE LOWER(email) = ?", (email.lower(),)).fetchone()
         if existing_admin:
             conn.execute("UPDATE admins SET full_name = ?, is_active = 1 WHERE id = ?", (name, existing_admin["id"]))
         else:
             admin_id = f"ADM-{uuid.uuid4().hex[:8].upper()}"
-            if "username" in cols and "password_hash" in cols:
-                conn.execute(
-                    "INSERT INTO admins (id, username, password_hash, email, full_name, role, is_active) VALUES (?, ?, 'oauth_managed', ?, ?, 'admin', 1)",
-                    (admin_id, email.lower().split('@')[0], email.lower(), name)
-                )
-            else:
-                conn.execute(
-                    "INSERT INTO admins (id, email, full_name, role, is_active) VALUES (?, ?, ?, 'admin', 1)",
-                    (admin_id, email.lower(), name)
-                )
+            conn.execute(
+                "INSERT INTO admins (id, email, full_name, role, is_active) VALUES (?, ?, ?, 'admin', 1)",
+                (admin_id, email.lower(), name)
+            )
 
         # Update ticket status
         conn.execute(

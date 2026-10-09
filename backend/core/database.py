@@ -30,8 +30,9 @@ class PostgresRow(dict):
 
 
 class PostgresCursor:
-    def __init__(self, cursor):
+    def __init__(self, cursor, conn_wrapper=None):
         self._cursor = cursor
+        self._conn_wrapper = conn_wrapper
 
     @property
     def rowcount(self) -> int:
@@ -39,17 +40,27 @@ class PostgresCursor:
 
     def execute(self, sql: str, params: Optional[Any] = None):
         adapted_sql = adapt_sql_for_postgres(sql)
-        if params is not None:
-            if isinstance(params, (list, tuple)):
-                self._cursor.execute(adapted_sql, params)
+        if not adapted_sql or adapted_sql.strip() == "":
+            return self
+        try:
+            if params is not None:
+                if isinstance(params, (list, tuple)):
+                    self._cursor.execute(adapted_sql, params)
+                else:
+                    self._cursor.execute(adapted_sql, (params,))
             else:
-                self._cursor.execute(adapted_sql, (params,))
-        else:
-            self._cursor.execute(adapted_sql)
+                self._cursor.execute(adapted_sql)
+        except Exception as e:
+            if self._conn_wrapper:
+                self._conn_wrapper.rollback()
+            raise e
         return self
 
     def fetchone(self) -> Optional[PostgresRow]:
-        row = self._cursor.fetchone()
+        try:
+            row = self._cursor.fetchone()
+        except Exception:
+            return None
         if not row:
             return None
         if isinstance(row, dict):
@@ -57,7 +68,10 @@ class PostgresCursor:
         return row
 
     def fetchall(self) -> List[PostgresRow]:
-        rows = self._cursor.fetchall()
+        try:
+            rows = self._cursor.fetchall()
+        except Exception:
+            return []
         if not rows:
             return []
         if isinstance(rows[0], dict):
@@ -65,7 +79,10 @@ class PostgresCursor:
         return rows
 
     def close(self):
-        self._cursor.close()
+        try:
+            self._cursor.close()
+        except Exception:
+            pass
 
 
 class PostgresConnection:
@@ -76,7 +93,7 @@ class PostgresConnection:
         self._conn = conn
 
     def cursor(self) -> PostgresCursor:
-        return PostgresCursor(self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor))
+        return PostgresCursor(self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor), conn_wrapper=self)
 
     def execute(self, sql: str, params: Optional[Any] = None) -> PostgresCursor:
         cur = self.cursor()
@@ -84,13 +101,22 @@ class PostgresConnection:
         return cur
 
     def commit(self):
-        self._conn.commit()
+        try:
+            self._conn.commit()
+        except Exception:
+            pass
 
     def rollback(self):
-        self._conn.rollback()
+        try:
+            self._conn.rollback()
+        except Exception:
+            pass
 
     def close(self):
-        self._conn.close()
+        try:
+            self._conn.close()
+        except Exception:
+            pass
 
     def __enter__(self):
         return self
@@ -111,7 +137,11 @@ def adapt_sql_for_postgres(sql: str) -> str:
 
     # Skip PRAGMA statements in PostgreSQL
     if clean.upper().startswith("PRAGMA"):
-        return "SELECT 1"
+        return "SELECT 1 AS pragma_noop"
+
+    # SQLite DROP TRIGGER IF EXISTS trigger_name; -> in Postgres noop
+    if clean.upper().startswith("DROP TRIGGER"):
+        return "SELECT 1 AS trigger_noop"
 
     # Convert ? placeholders to %s for psycopg2
     adapted = clean.replace("?", "%s")

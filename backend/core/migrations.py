@@ -105,12 +105,12 @@ def init_db():
             except Exception:
                 pass
 
+            try:
+                cursor.execute("DROP TRIGGER IF EXISTS trigger_enforce_one_vote_per_club;")
+            except Exception:
+                pass
+
         # Indexes
-        try:
-            cursor.execute("DROP TRIGGER IF EXISTS trigger_enforce_one_vote_per_club;")
-        except Exception:
-            pass
-        
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_candidates_club ON candidates(club_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_student ON votes(student_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_club ON votes(club_id);")
@@ -135,6 +135,7 @@ def init_db():
                     SELECT COUNT(*) FROM votes v WHERE v.candidate_id = candidates.id
                 ), 0);
             """)
+            conn.commit()
         except Exception:
             pass
 
