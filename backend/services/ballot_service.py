@@ -1,16 +1,18 @@
 from typing import Optional, Dict, Any
+from collections import defaultdict
 from repositories import (
     get_campus_by_id,
     get_clubs,
-    has_student_voted_in_club,
-    get_candidates_by_club,
+    get_all_candidates,
 )
+from core.database import get_db
 
 
 def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     Assembles campus-specific clubs, candidates, and real-time voting status for a student.
     Strictly filters out other campuses' data.
+    Optimized to run in single batch.
     """
     student_campus = student["campus"]
     campus_info = get_campus_by_id(student_campus)
@@ -18,15 +20,32 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
     # Strictly fetch clubs belonging to this student's campus
     campus_clubs = get_clubs(active_only=True, campus=student_campus)
     
-    clubs_ballot = []
-    voted_club_ids = []
+    # Fetch all voted clubs for this student in ONE query
+    with get_db() as conn:
+        voted_rows = conn.execute(
+            "SELECT club_id FROM votes WHERE LOWER(student_id) = LOWER(?)",
+            (student["enrollment_id"].strip(),)
+        ).fetchall()
+        voted_club_ids = [r["club_id"] for r in voted_rows]
+
+    # Batch fetch all candidates for this campus
+    all_candidates = get_all_candidates(campus=student_campus)
+    candidates_by_club = defaultdict(list)
+    for c in all_candidates:
+        candidates_by_club[c["club_id"]].append({
+            "id": c["id"],
+            "student_id": c["student_id"],
+            "name": c["student_name"],
+            "email": c["student_email"],
+            "department": c["student_department"],
+            "campus": c["student_campus"],
+            "votes": c["votes_count"]
+        })
     
+    clubs_ballot = []
     for club in campus_clubs:
-        has_voted = has_student_voted_in_club(student["enrollment_id"], club["id"])
-        if has_voted:
-            voted_club_ids.append(club["id"])
-            
-        candidates = get_candidates_by_club(club["id"])
+        has_voted = club["id"] in voted_club_ids
+        cands = candidates_by_club.get(club["id"], [])
         
         clubs_ballot.append({
             "id": club["id"],
@@ -34,22 +53,11 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
             "campus": club["campus"],
             "description": club["description"],
             "has_voted": has_voted,
-            "votes_cast": sum(c["votes_count"] for c in candidates),
-            "candidates": [
-                {
-                    "id": c["id"],
-                    "student_id": c["student_id"],
-                    "name": c["student_name"],
-                    "email": c["student_email"],
-                    "department": c["student_department"],
-                    "campus": c["student_campus"],
-                    "votes": c["votes_count"]
-                }
-                for c in candidates
-            ]
+            "votes_cast": sum(c["votes"] for c in cands),
+            "candidates": cands
         })
 
-    all_campus_voted = (len(campus_clubs) > 0 and len(voted_club_ids) == len(campus_clubs))
+    all_campus_voted = (len(campus_clubs) > 0 and len(voted_club_ids) >= len(campus_clubs))
     is_voting_active = bool(campus_info.get("is_voting_active", 1) == 1) if campus_info else False
 
     return {

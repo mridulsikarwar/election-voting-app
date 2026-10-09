@@ -56,42 +56,50 @@ def get_campuses(active_only: bool = False) -> List[Dict[str, Any]]:
     """
     List all campuses with aggregated counts for students, clubs, candidates, and votes.
     Includes is_voting_active status for independent campus voting control.
+    Optimized with single batch aggregation.
     """
     with get_db() as conn:
-        query = "SELECT * FROM campuses"
+        query = """
+            SELECT 
+                c.id, c.name, c.code, c.location, c.description, c.is_active, c.is_voting_active, c.created_at,
+                COALESCE(s.cnt, 0) AS students_count,
+                COALESCE(cl.cnt, 0) AS clubs_count,
+                COALESCE(cand.cnt, 0) AS candidates_count,
+                COALESCE(v.cnt, 0) AS votes_count
+            FROM campuses c
+            LEFT JOIN (
+                SELECT LOWER(campus) AS campus_name, COUNT(*) AS cnt
+                FROM students
+                GROUP BY LOWER(campus)
+            ) s ON LOWER(c.name) = s.campus_name
+            LEFT JOIN (
+                SELECT LOWER(campus) AS campus_name, COUNT(*) AS cnt
+                FROM clubs
+                GROUP BY LOWER(campus)
+            ) cl ON LOWER(c.name) = cl.campus_name
+            LEFT JOIN (
+                SELECT LOWER(cl_inner.campus) AS campus_name, COUNT(*) AS cnt
+                FROM candidates cand
+                JOIN clubs cl_inner ON cand.club_id = cl_inner.id
+                GROUP BY LOWER(cl_inner.campus)
+            ) cand ON LOWER(c.name) = cand.campus_name
+            LEFT JOIN (
+                SELECT LOWER(cl_inner2.campus) AS campus_name, COUNT(*) AS cnt
+                FROM votes v
+                JOIN clubs cl_inner2 ON v.club_id = cl_inner2.id
+                GROUP BY LOWER(cl_inner2.campus)
+            ) v ON LOWER(c.name) = v.campus_name
+        """
         if active_only:
-            query += " WHERE is_active = 1"
-        query += " ORDER BY name ASC"
-        rows = conn.execute(query).fetchall()
+            query += " WHERE c.is_active = 1"
+        query += " ORDER BY c.name ASC"
         
+        rows = conn.execute(query).fetchall()
         results = []
         for r in rows:
             c = dict(r)
-            s_count = conn.execute(
-                "SELECT COUNT(*) AS count FROM students WHERE LOWER(campus) = LOWER(?)", 
-                (c["name"],)
-            ).fetchone()["count"]
-            cl_count = conn.execute(
-                "SELECT COUNT(*) AS count FROM clubs WHERE LOWER(campus) = LOWER(?)", 
-                (c["name"],)
-            ).fetchone()["count"]
-            cand_count = conn.execute("""
-                SELECT COUNT(*) AS count FROM candidates cand
-                JOIN clubs cl ON cand.club_id = cl.id
-                WHERE LOWER(cl.campus) = LOWER(?)
-            """, (c["name"],)).fetchone()["count"]
-            v_count = conn.execute("""
-                SELECT COUNT(*) AS count FROM votes v
-                JOIN clubs cl ON v.club_id = cl.id
-                WHERE LOWER(cl.campus) = LOWER(?)
-            """, (c["name"],)).fetchone()["count"]
-            
             c["is_voting_active"] = c.get("is_voting_active", 1)
             c["voting_status"] = "active" if c["is_voting_active"] else "stopped"
-            c["students_count"] = s_count
-            c["clubs_count"] = cl_count
-            c["candidates_count"] = cand_count
-            c["votes_count"] = v_count
             results.append(c)
         return results
 

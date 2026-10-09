@@ -10,8 +10,22 @@ IS_POSTGRES = bool(DATABASE_URL and DATABASE_URL.strip().startswith(("postgres:/
 try:
     import psycopg2
     import psycopg2.extras
+    import psycopg2.pool
 except ImportError:
     psycopg2 = None
+
+_POSTGRES_POOL = None
+
+
+def get_postgres_pool(db_url: str):
+    global _POSTGRES_POOL
+    if _POSTGRES_POOL is None:
+        _POSTGRES_POOL = psycopg2.pool.ThreadedConnectionPool(
+            minconn=1,
+            maxconn=15,
+            dsn=db_url
+        )
+    return _POSTGRES_POOL
 
 
 class PostgresRow(dict):
@@ -88,9 +102,12 @@ class PostgresCursor:
 class PostgresConnection:
     """
     Wrapper around a psycopg2 connection providing an SQLite-compatible interface.
+    Reuses connections via ThreadedConnectionPool.
     """
-    def __init__(self, conn):
+    def __init__(self, conn, pool=None):
         self._conn = conn
+        self._pool = pool
+        self._is_closed = False
 
     def cursor(self) -> PostgresCursor:
         return PostgresCursor(self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor), conn_wrapper=self)
@@ -113,10 +130,18 @@ class PostgresConnection:
             pass
 
     def close(self):
-        try:
-            self._conn.close()
-        except Exception:
-            pass
+        if not self._is_closed:
+            self._is_closed = True
+            if self._pool:
+                try:
+                    self._pool.putconn(self._conn)
+                except Exception:
+                    pass
+            else:
+                try:
+                    self._conn.close()
+                except Exception:
+                    pass
 
     def __enter__(self):
         return self
@@ -161,21 +186,20 @@ def adapt_sql_for_postgres(sql: str) -> str:
 def get_db():
     """
     Returns a unified database connection:
-    - If DATABASE_URL is set and valid: connects to Render PostgreSQL database.
+    - If DATABASE_URL is set: leases a pooled connection from ThreadedConnectionPool.
     - Otherwise: falls back safely to local SQLite database with WAL mode.
     """
     current_db_url = os.getenv("DATABASE_URL")
     if current_db_url and current_db_url.strip().startswith(("postgres://", "postgresql://")):
         try:
-            import psycopg2
-            import psycopg2.extras
             db_url = current_db_url.strip()
             if db_url.startswith("postgres://"):
                 db_url = db_url.replace("postgres://", "postgresql://", 1)
-            raw_conn = psycopg2.connect(db_url)
-            return PostgresConnection(raw_conn)
+            pool = get_postgres_pool(db_url)
+            raw_conn = pool.getconn()
+            return PostgresConnection(raw_conn, pool=pool)
         except Exception as e:
-            print(f"[DATABASE] PostgreSQL connection failed ({e}). Falling back to SQLite.")
+            print(f"[DATABASE] PostgreSQL pool lease failed ({e}). Falling back to SQLite.")
 
     # SQLite fallback
     conn = sqlite3.connect(DB_PATH)
