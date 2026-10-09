@@ -56,7 +56,10 @@ from repositories import (
 )
 
 # Auto-initialize DB tables on module load
-init_db()
+try:
+    init_db()
+except Exception as e:
+    print(f"[DATABASE] init_db startup note: {e}")
 
 __all__ = [
     "get_db",
