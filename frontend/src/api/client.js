@@ -1,7 +1,14 @@
+const RAW_API_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '';
+const API_BASE_URL = RAW_API_URL.replace(/\/$/, '');
+
 /**
  * Standard HTTP Client wrapper for API communication
  */
 export async function apiClient(url, options = {}) {
+  const fullUrl = (url.startsWith('http://') || url.startsWith('https://'))
+    ? url
+    : `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+
   const config = {
     headers: {
       'Content-Type': 'application/json',
@@ -14,7 +21,7 @@ export async function apiClient(url, options = {}) {
     config.body = JSON.stringify(config.body);
   }
 
-  const response = await fetch(url, config);
+  const response = await fetch(fullUrl, config);
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
