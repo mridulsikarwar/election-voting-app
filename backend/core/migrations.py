@@ -134,7 +134,10 @@ def init_db():
                 cursor.execute("ALTER TABLE votes ADD COLUMN candidate_id TEXT;")
 
         # Indexes
-        cursor.execute("DROP TRIGGER IF EXISTS trigger_enforce_one_vote_per_club;")
+        try:
+            cursor.execute("DROP TRIGGER IF EXISTS trigger_enforce_one_vote_per_club;")
+        except Exception:
+            pass
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_candidates_club ON candidates(club_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_student ON votes(student_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_club ON votes(club_id);")

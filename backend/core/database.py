@@ -1,12 +1,152 @@
+import os
+import re
 import sqlite3
+from typing import Any, List, Optional
 from config import DB_PATH
 
+DATABASE_URL = os.getenv("DATABASE_URL")
 
-def get_db() -> sqlite3.Connection:
+# Check if PostgreSQL is enabled
+IS_POSTGRES = bool(DATABASE_URL and DATABASE_URL.strip().startswith(("postgres://", "postgresql://")))
+
+if IS_POSTGRES:
+    try:
+        import psycopg2
+        import psycopg2.extras
+    except ImportError:
+        psycopg2 = None
+else:
+    psycopg2 = None
+
+
+class PostgresRow(dict):
     """
-    Returns an active SQLite database connection with row factory,
-    foreign key constraints enabled, and WAL journal mode for concurrency.
+    Dict-like wrapper for PostgreSQL rows supporting both key and index access.
     """
+    def __init__(self, data: dict, keys: list):
+        super().__init__(data)
+        self._keys = keys
+        self._values = [data.get(k) for k in keys]
+
+    def __getitem__(self, item):
+        if isinstance(item, int):
+            return self._values[item]
+        return super().__getitem__(item)
+
+
+class PostgresCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    @property
+    def rowcount(self) -> int:
+        return self._cursor.rowcount
+
+    def execute(self, sql: str, params: Optional[Any] = None):
+        adapted_sql = adapt_sql_for_postgres(sql)
+        if params is not None:
+            if isinstance(params, (list, tuple)):
+                self._cursor.execute(adapted_sql, params)
+            else:
+                self._cursor.execute(adapted_sql, (params,))
+        else:
+            self._cursor.execute(adapted_sql)
+        return self
+
+    def fetchone(self) -> Optional[PostgresRow]:
+        row = self._cursor.fetchone()
+        if not row:
+            return None
+        if isinstance(row, dict):
+            return PostgresRow(row, list(row.keys()))
+        return row
+
+    def fetchall(self) -> List[PostgresRow]:
+        rows = self._cursor.fetchall()
+        if not rows:
+            return []
+        if isinstance(rows[0], dict):
+            return [PostgresRow(r, list(r.keys())) for r in rows]
+        return rows
+
+    def close(self):
+        self._cursor.close()
+
+
+class PostgresConnection:
+    """
+    Wrapper around a psycopg2 connection providing an SQLite-compatible interface.
+    """
+    def __init__(self, conn):
+        self._conn = conn
+
+    def cursor(self) -> PostgresCursor:
+        return PostgresCursor(self._conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor))
+
+    def execute(self, sql: str, params: Optional[Any] = None) -> PostgresCursor:
+        cur = self.cursor()
+        cur.execute(sql, params)
+        return cur
+
+    def commit(self):
+        self._conn.commit()
+
+    def rollback(self):
+        self._conn.rollback()
+
+    def close(self):
+        self._conn.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        if exc_type:
+            self.rollback()
+        else:
+            self.commit()
+        self.close()
+
+
+def adapt_sql_for_postgres(sql: str) -> str:
+    """
+    Translates SQLite SQL quirks to PostgreSQL compatible syntax.
+    """
+    clean = sql.strip()
+
+    # Skip PRAGMA statements in PostgreSQL
+    if clean.upper().startswith("PRAGMA"):
+        return "SELECT 1"
+
+    # Convert ? placeholders to %s for psycopg2
+    adapted = clean.replace("?", "%s")
+
+    # Adapt INSERT OR IGNORE INTO to INSERT INTO ... ON CONFLICT DO NOTHING
+    if re.search(r"\bINSERT\s+OR\s+IGNORE\s+INTO\b", adapted, re.IGNORECASE):
+        adapted = re.sub(r"\bINSERT\s+OR\s+IGNORE\s+INTO\b", "INSERT INTO", adapted, flags=re.IGNORECASE)
+        if "ON CONFLICT" not in adapted.upper():
+            adapted = adapted.rstrip("; ") + " ON CONFLICT DO NOTHING"
+
+    # Adapt SQLite MAX(0, expr) in updates to GREATEST(0, expr)
+    adapted = re.sub(r"\bMAX\s*\(\s*0\s*,\s*([^)]+)\)", r"GREATEST(0, \1)", adapted, flags=re.IGNORECASE)
+
+    return adapted
+
+
+def get_db():
+    """
+    Returns a unified database connection:
+    - If DATABASE_URL is set: connects to Render PostgreSQL database.
+    - Otherwise: connects to local SQLite database with WAL mode.
+    """
+    if IS_POSTGRES and psycopg2:
+        db_url = DATABASE_URL.strip()
+        if db_url.startswith("postgres://"):
+            db_url = db_url.replace("postgres://", "postgresql://", 1)
+        raw_conn = psycopg2.connect(db_url)
+        return PostgresConnection(raw_conn)
+
+    # SQLite fallback
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
