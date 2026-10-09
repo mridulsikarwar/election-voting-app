@@ -315,10 +315,14 @@ export default function SuperadminApp() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '4px 10px', background: 'var(--primary-light)', color: 'var(--primary)', borderRadius: 'var(--radius-full)', border: '1px solid var(--primary-border)' }}>
-              🔒 Standalone Node
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <a 
+              href="/" 
+              className="btn btn-secondary" 
+              style={{ fontSize: '0.8rem', padding: '5px 10px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}
+            >
+              ← Back to Main App
+            </a>
             <button 
               type="button" 
               className="btn btn-secondary"

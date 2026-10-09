@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/superadmin",
+      "destination": "/superadmin.html"
+    },
+    {
+      "source": "/superadmin/:path*",
+      "destination": "/superadmin.html"
+    },
+    {
+      "source": "/((?!api|assets|favicon|vite|superadmin|superadmin\\.html).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
