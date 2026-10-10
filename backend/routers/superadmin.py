@@ -200,10 +200,10 @@ def delete_admin_account(admin_id: str):
 @router.get("/voter-turnouts")
 def list_voter_turnouts(campus: Optional[str] = Query(None, description="Optional campus filter")):
     """
-    List all recorded voter turnouts (strictly anonymized: candidate choice is not exposed).
+    List all recorded voter turnouts including voter identity and candidate voted for (with 15s delay).
     """
     try:
-        turnouts = db.get_voters_turnout_records(campus=campus)
+        turnouts = db.get_voters_turnout_records(campus=campus, min_age_seconds=15)
         return {
             "success": True,
             "total": len(turnouts),
@@ -258,10 +258,10 @@ def reset_single_vote_endpoint(vote_id: str):
 @router.get("/candidates")
 def list_candidates(campus: Optional[str] = Query(None, description="Optional campus filter")):
     """
-    List all election candidates across clubs with their live vote counts.
+    List all election candidates across clubs with their live vote counts (with 15s delay).
     """
     try:
-        candidates = db.get_all_candidates(campus=campus)
+        candidates = db.get_all_candidates(campus=campus, min_age_seconds=15)
         return {
             "success": True,
             "total": len(candidates),

@@ -72,9 +72,6 @@ venv.bak/
 *.sln
 *.sw?
 
-# SQLite Temporary / WAL Files
-data/*.db-journal
-data/*.db-wal
-data/*.db-shm
-
 *.db
+*.db-*
+data/*.db*

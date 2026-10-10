@@ -42,6 +42,8 @@ export default function SuperadminApp() {
   const [ticketStatusFilter, setTicketStatusFilter] = useState('all');
   const [voterSearch, setVoterSearch] = useState('');
   const [voterCampusFilter, setVoterCampusFilter] = useState('all');
+  const [voterClubFilter, setVoterClubFilter] = useState('all');
+  const [voterCandidateFilter, setVoterCandidateFilter] = useState('all');
 
   // Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -275,9 +277,17 @@ export default function SuperadminApp() {
     return (r?.status || '').toLowerCase() === ticketStatusFilter.toLowerCase();
   });
 
-  // Extract unique campus names from voter turnouts
+  // Extract unique filter dropdown values from voter turnouts
   const voterCampuses = Array.from(
     new Set(voterTurnouts.map(v => v.student_campus || v.club_campus).filter(Boolean))
+  );
+
+  const voterClubs = Array.from(
+    new Set(voterTurnouts.map(v => v.club_name).filter(Boolean))
+  );
+
+  const voterCandidates = Array.from(
+    new Set(voterTurnouts.map(v => v.candidate_name).filter(Boolean))
   );
 
   const filteredTurnouts = voterTurnouts.filter(v => {
@@ -286,6 +296,8 @@ export default function SuperadminApp() {
     const email = v?.student_email || '';
     const club = v?.club_name || '';
     const campus = v?.student_campus || v?.club_campus || '';
+    const candName = v?.candidate_name || '';
+    const candId = v?.candidate_id || '';
     const vid = v?.vote_id || '';
     const search = (voterSearch || '').toLowerCase();
     const matchesSearch = name.toLowerCase().includes(search) || 
@@ -293,9 +305,13 @@ export default function SuperadminApp() {
                           email.toLowerCase().includes(search) || 
                           club.toLowerCase().includes(search) ||
                           campus.toLowerCase().includes(search) ||
+                          candName.toLowerCase().includes(search) ||
+                          candId.toLowerCase().includes(search) ||
                           vid.toLowerCase().includes(search);
     const matchesCampus = voterCampusFilter === 'all' || campus.toLowerCase() === voterCampusFilter.toLowerCase();
-    return matchesSearch && matchesCampus;
+    const matchesClub = voterClubFilter === 'all' || club.toLowerCase() === voterClubFilter.toLowerCase();
+    const matchesCandidate = voterCandidateFilter === 'all' || candName.toLowerCase() === voterCandidateFilter.toLowerCase();
+    return matchesSearch && matchesCampus && matchesClub && matchesCandidate;
   });
 
   const totalCandidateVotes = candidates.reduce((sum, c) => sum + (c.votes_count || 0), 0);
@@ -316,13 +332,6 @@ export default function SuperadminApp() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <a 
-              href="/" 
-              className="btn btn-secondary" 
-              style={{ fontSize: '0.8rem', padding: '5px 10px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '4px' }}
-            >
-              ← Back to Main App
-            </a>
             <button 
               type="button" 
               className="btn btn-secondary"
@@ -386,7 +395,7 @@ export default function SuperadminApp() {
                 className={`nav-tab-btn ${activeTab === 'voters' ? 'active' : ''}`}
                 onClick={() => setActiveTab('voters')}
               >
-                <RotateCcw size={15} /> Reset Voter Ballots ({voterTurnouts.length})
+                <Vote size={15} /> Who Voted Who ({voterTurnouts.length})
               </button>
               <button 
                 type="button"
@@ -641,14 +650,19 @@ export default function SuperadminApp() {
             </div>
           )}
 
-          {/* ================= TAB 3: VOTER VOTE RESET & TURNOUT MANAGEMENT ================= */}
+          {/* ================= TAB 3: WHO VOTED WHO & BALLOTS AUDIT ================= */}
           {activeTab === 'voters' && (
             <div className="clean-card" style={{ padding: '1.25rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '1.25rem' }}>
                 <div>
-                  <h2 style={{ fontSize: '1.1rem', fontWeight: 700 }}>Voter Ballot Records & Vote Reset</h2>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                    Resetting a voter's vote removes their cast ballot, restores their voting eligibility, and automatically deducts the vote from the candidate's vote bank (ballot secrecy is maintained in audit logs).
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <h2 style={{ fontSize: '1.15rem', fontWeight: 700 }}>🔍 Live Ballots & "Who Voted Who" Audit</h2>
+                    <span style={{ fontSize: '0.72rem', background: 'var(--primary-light)', color: 'var(--primary)', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
+                      Superadmin Exclusive
+                    </span>
+                  </div>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '4px' }}>
+                    Complete audit trail identifying which student voter cast a ballot for which candidate across all club elections, with single-click ballot reset authority.
                   </p>
                 </div>
 
@@ -658,7 +672,7 @@ export default function SuperadminApp() {
                       className="form-control"
                       value={voterCampusFilter}
                       onChange={(e) => setVoterCampusFilter(e.target.value)}
-                      style={{ fontSize: '0.8rem', padding: '5px 10px', minWidth: '150px' }}
+                      style={{ fontSize: '0.8rem', padding: '5px 10px', minWidth: '130px' }}
                     >
                       <option value="all">All Campuses</option>
                       {voterCampuses.map(campus => (
@@ -667,12 +681,40 @@ export default function SuperadminApp() {
                     </select>
                   )}
 
-                  <div style={{ position: 'relative', width: '240px' }}>
+                  {voterClubs.length > 0 && (
+                    <select
+                      className="form-control"
+                      value={voterClubFilter}
+                      onChange={(e) => setVoterClubFilter(e.target.value)}
+                      style={{ fontSize: '0.8rem', padding: '5px 10px', minWidth: '130px' }}
+                    >
+                      <option value="all">All Clubs</option>
+                      {voterClubs.map(club => (
+                        <option key={club} value={club}>{club}</option>
+                      ))}
+                    </select>
+                  )}
+
+                  {voterCandidates.length > 0 && (
+                    <select
+                      className="form-control"
+                      value={voterCandidateFilter}
+                      onChange={(e) => setVoterCandidateFilter(e.target.value)}
+                      style={{ fontSize: '0.8rem', padding: '5px 10px', minWidth: '140px' }}
+                    >
+                      <option value="all">All Candidates</option>
+                      {voterCandidates.map(cand => (
+                        <option key={cand} value={cand}>{cand}</option>
+                      ))}
+                    </select>
+                  )}
+
+                  <div style={{ position: 'relative', width: '220px' }}>
                     <Search size={14} style={{ position: 'absolute', left: '8px', top: '9px', color: 'var(--text-muted)' }} />
                     <input
                       type="text"
                       className="form-control"
-                      placeholder="Search voter, receipt, club..."
+                      placeholder="Search voter, candidate, receipt..."
                       value={voterSearch}
                       onChange={(e) => setVoterSearch(e.target.value)}
                       style={{ paddingLeft: '28px', fontSize: '0.8rem' }}
@@ -681,16 +723,36 @@ export default function SuperadminApp() {
                 </div>
               </div>
 
+              {/* Sub-header metric bar */}
+              <div style={{ display: 'flex', gap: '15px', alignItems: 'center', background: 'var(--bg-surface-subtle)', padding: '8px 12px', borderRadius: 'var(--radius-md)', marginBottom: '1rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                <span>Total Recorded Ballots: <strong style={{ color: 'var(--text-main)' }}>{voterTurnouts.length}</strong></span>
+                <span>•</span>
+                <span>Filtered Results: <strong style={{ color: 'var(--primary)' }}>{filteredTurnouts.length}</strong></span>
+                {(voterSearch || voterCampusFilter !== 'all' || voterClubFilter !== 'all' || voterCandidateFilter !== 'all') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVoterSearch('');
+                      setVoterCampusFilter('all');
+                      setVoterClubFilter('all');
+                      setVoterCandidateFilter('all');
+                    }}
+                    style={{ background: 'none', border: 'none', color: 'var(--danger)', fontSize: '0.75rem', cursor: 'pointer', marginLeft: 'auto', textDecoration: 'underline' }}
+                  >
+                    Clear Filters
+                  </button>
+                )}
+              </div>
+
               <div className="table-responsive">
                 <table className="data-table">
                   <thead>
                     <tr>
                       <th>Receipt Code</th>
-                      <th>Student ID</th>
-                      <th>Voter Name</th>
-                      <th>Department</th>
-                      <th>Campus</th>
+                      <th>Voter (Student)</th>
+                      <th>Department & Campus</th>
                       <th>Club Election</th>
+                      <th style={{ minWidth: '180px' }}>🎯 Voted For (Candidate)</th>
                       <th>Timestamp</th>
                       <th style={{ textAlign: 'right' }}>Actions</th>
                     </tr>
@@ -699,17 +761,47 @@ export default function SuperadminApp() {
                     {filteredTurnouts.length > 0 ? (
                       filteredTurnouts.map((v) => (
                         <tr key={v.vote_id}>
-                          <td><code style={{ color: 'var(--success)' }}>{v.vote_id}</code></td>
-                          <td><strong>{v.student_id}</strong></td>
+                          <td><code style={{ color: 'var(--success)', fontSize: '0.78rem' }}>{v.vote_id}</code></td>
                           <td>
-                            <div>{v.student_name}</div>
-                            {v.student_email && (
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{v.student_email}</div>
-                            )}
+                            <div style={{ fontWeight: 600 }}>{v.student_name}</div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                              <code style={{ fontSize: '0.72rem', background: 'var(--bg-surface-subtle)', padding: '1px 4px', borderRadius: '3px' }}>
+                                {v.student_id}
+                              </code>
+                              {v.student_email && (
+                                <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{v.student_email}</span>
+                              )}
+                            </div>
                           </td>
-                          <td>{v.student_department || '—'}</td>
-                          <td>📍 {v.student_campus}</td>
-                          <td><span style={{ fontWeight: 600 }}>{v.club_name}</span></td>
+                          <td>
+                            <div>{v.student_department || '—'}</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>📍 {v.student_campus}</div>
+                          </td>
+                          <td>
+                            <span style={{ fontWeight: 600 }}>{v.club_name}</span>
+                          </td>
+                          <td>
+                            <div style={{
+                              background: 'rgba(99, 102, 241, 0.08)',
+                              border: '1px solid rgba(99, 102, 241, 0.2)',
+                              padding: '5px 10px',
+                              borderRadius: '6px',
+                              display: 'inline-flex',
+                              flexDirection: 'column',
+                              gap: '2px'
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <strong style={{ color: 'var(--primary)', fontSize: '0.88rem' }}>
+                                  {v.candidate_name || v.candidate_id || 'Unknown Candidate'}
+                                </strong>
+                              </div>
+                              {v.candidate_department && (
+                                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                                  {v.candidate_department}
+                                </div>
+                              )}
+                            </div>
+                          </td>
                           <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                             {v.voted_at || '—'}
                           </td>
@@ -724,16 +816,16 @@ export default function SuperadminApp() {
                                 color: 'var(--warning)', 
                                 borderColor: 'var(--warning-border)' 
                               }}
-                              title={`Reset vote for ${v.student_name} in ${v.club_name}`}
+                              title={`Reset vote cast by ${v.student_name} for ${v.candidate_name || v.candidate_id}`}
                             >
-                              <RotateCcw size={13} /> Reset Voter's Vote
+                              <RotateCcw size={13} /> Reset Ballot
                             </button>
                           </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="8" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                        <td colSpan="7" style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                           No voter ballots matching query.
                         </td>
                       </tr>
@@ -929,6 +1021,12 @@ export default function SuperadminApp() {
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Club Election:</span>{' '}
                     <span style={{ fontWeight: 600 }}>{voterToReset.club_name}</span>
                   </div>
+                  <div style={{ marginBottom: '6px' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>🎯 Voted For (Candidate):</span>{' '}
+                    <strong style={{ color: 'var(--primary)', fontSize: '0.95rem' }}>
+                      {voterToReset.candidate_name || voterToReset.candidate_id || 'Unknown Candidate'}
+                    </strong>
+                  </div>
                   <div>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Receipt Code:</span>{' '}
                     <code style={{ color: 'var(--success)' }}>{voterToReset.vote_id}</code>
@@ -938,9 +1036,9 @@ export default function SuperadminApp() {
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', lineHeight: '1.4' }}>
                   Are you sure you want to reset this voter's ballot? This action will:
                   <ul style={{ margin: '8px 0 0 1.25rem', padding: 0 }}>
-                    <li><strong>Deduct 1 vote</strong> from the candidate's vote bank.</li>
-                    <li><strong>Restore eligibility</strong> for <strong>{voterToReset.student_name}</strong> to vote again in this election.</li>
-                    <li>Remove the ballot record from turnout logs.</li>
+                    <li><strong>Deduct 1 vote</strong> from candidate <strong>{voterToReset.candidate_name || voterToReset.candidate_id}</strong>'s vote bank.</li>
+                    <li><strong>Restore eligibility</strong> for <strong>{voterToReset.student_name}</strong> to vote again in the {voterToReset.club_name} election.</li>
+                    <li>Permanently delete the ballot record from turnout logs.</li>
                   </ul>
                 </p>
 
