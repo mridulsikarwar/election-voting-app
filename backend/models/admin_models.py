@@ -83,3 +83,4 @@ class BulkStudentUploadRequest(BaseModel):
 class AddCandidateRequest(BaseModel):
     student_id: str
     club_id: str
+

@@ -1,17 +1,26 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
 from core.database import get_db
 from repositories.student_repo import get_student_by_id
 from repositories.club_repo import get_club_by_id
 
 
-def get_candidates_by_club(club_id: str) -> List[Dict[str, Any]]:
+def get_candidates_by_club(club_id: str, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
     """
     Fetch all candidates running in a specific club election with candidate student details.
     Vote count is dynamically computed from the votes audit records to ensure 100% integrity.
+    Supports optional min_age_seconds delay for public/superadmin portals.
     """
     with get_db() as conn:
-        rows = conn.execute("""
+        if min_age_seconds > 0:
+            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
+            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id))) AND v.created_at <= ?"
+            params = [cutoff, club_id]
+        else:
+            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id)))"
+            params = [club_id]
+
+        rows = conn.execute(f"""
             SELECT 
                 c.id,
                 c.student_id,
@@ -22,23 +31,31 @@ def get_candidates_by_club(club_id: str) -> List[Dict[str, Any]]:
                 c.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
-                COALESCE((SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id), 0) AS votes_count,
+                COALESCE(({vote_subquery}), 0) AS votes_count,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id
             JOIN clubs cl ON c.club_id = cl.id
             WHERE c.club_id = ?
             ORDER BY votes_count DESC, s.name ASC
-        """, (club_id,)).fetchall()
+        """, params).fetchall()
         return [dict(row) for row in rows]
 
 
-def get_candidate_by_id(candidate_id: str) -> Optional[Dict[str, Any]]:
+def get_candidate_by_id(candidate_id: str, min_age_seconds: int = 0) -> Optional[Dict[str, Any]]:
     """
     Fetch a single candidate with detailed information.
     """
     with get_db() as conn:
-        row = conn.execute("""
+        if min_age_seconds > 0:
+            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
+            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id AND v.created_at <= ?"
+            params = [cutoff, candidate_id]
+        else:
+            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id"
+            params = [candidate_id]
+
+        row = conn.execute(f"""
             SELECT 
                 c.id,
                 c.student_id,
@@ -49,13 +66,13 @@ def get_candidate_by_id(candidate_id: str) -> Optional[Dict[str, Any]]:
                 c.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
-                COALESCE((SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id), 0) AS votes_count,
+                COALESCE(({vote_subquery}), 0) AS votes_count,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id
             JOIN clubs cl ON c.club_id = cl.id
             WHERE c.id = ?
-        """, (candidate_id,)).fetchone()
+        """, params).fetchone()
         return dict(row) if row else None
 
 
@@ -85,12 +102,21 @@ def add_candidate(student_id: str, club_id: str, candidate_id: Optional[str] = N
     return get_candidate_by_id(cand_id)
 
 
-def get_all_candidates(campus: Optional[str] = None) -> List[Dict[str, Any]]:
+def get_all_candidates(campus: Optional[str] = None, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
     """
     Fetch all candidates across clubs and campuses with their current vote counts.
+    Supports optional min_age_seconds delay for public/superadmin portals.
     """
     with get_db() as conn:
-        query = """
+        params = []
+        if min_age_seconds > 0:
+            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
+            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id))) AND v.created_at <= ?"
+            params.append(cutoff)
+        else:
+            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id)))"
+
+        query = f"""
             SELECT 
                 c.id,
                 c.student_id,
@@ -101,13 +127,12 @@ def get_all_candidates(campus: Optional[str] = None) -> List[Dict[str, Any]]:
                 c.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
-                COALESCE((SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id), 0) AS votes_count,
+                COALESCE(({vote_subquery}), 0) AS votes_count,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id
             JOIN clubs cl ON c.club_id = cl.id
         """
-        params = []
         if campus:
             query += " WHERE LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?)"
             params.extend([campus.strip(), campus.strip()])

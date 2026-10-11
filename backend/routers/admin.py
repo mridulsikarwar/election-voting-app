@@ -169,19 +169,22 @@ def delete_campus_endpoint(campus_id: str, force: bool = Query(False, descriptio
 # ============================================================================
 
 @router.get("/dashboard-data")
-def get_admin_dashboard_data(campus: Optional[str] = Query(None, description="Optional campus filter")):
+def get_admin_dashboard_data(
+    campus: Optional[str] = Query(None, description="Optional campus filter"),
+    min_age_seconds: int = Query(0, description="Minimum age in seconds (0 for live updates)")
+):
     """
     Fetch comprehensive dashboard metrics, campuses list, active club leaderboards, registered students, and voter turnout records.
-    Optimized for lightning-fast sub-50ms execution.
+    Optimized for lightning-fast sub-50ms execution with 0s live updates.
     """
     try:
         from collections import defaultdict
         campuses = db.get_campuses(active_only=False)
         clubs = db.get_clubs(active_only=False, campus=campus)
         students = db.get_students(campus=campus)
-        total_votes = db.get_total_votes_count(campus=campus)
-        voter_logs = db.get_all_votes_with_details(campus=campus)
-        all_candidates = db.get_all_candidates(campus=campus)
+        total_votes = db.get_total_votes_count(campus=campus, min_age_seconds=min_age_seconds)
+        voter_logs = db.get_all_votes_with_details(campus=campus, min_age_seconds=min_age_seconds)
+        all_candidates = db.get_all_candidates(campus=campus, min_age_seconds=min_age_seconds)
 
         # In-memory grouping of candidates by club_id
         candidates_by_club = defaultdict(list)
@@ -450,3 +453,4 @@ def delete_candidate_endpoint(candidate_id: str):
         "success": True,
         "message": "Candidate removed successfully."
     }
+

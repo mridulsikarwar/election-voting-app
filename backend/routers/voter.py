@@ -79,11 +79,11 @@ def get_voter_clubs(campus: Optional[str] = None):
     """
     try:
         clubs = db.get_clubs(active_only=True, campus=campus)
-        total_votes = db.get_total_votes_count(campus=campus)
+        total_votes = db.get_total_votes_count(campus=campus, min_age_seconds=15)
 
         results = []
         for club in clubs:
-            candidates = db.get_candidates_by_club(club["id"])
+            candidates = db.get_candidates_by_club(club["id"], min_age_seconds=15)
             club_votes = sum(c["votes_count"] for c in candidates)
             results.append({
                 "id": club["id"],

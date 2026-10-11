@@ -99,7 +99,7 @@ def init_db():
         if not IS_POSTGRES:
             try:
                 cursor.execute("PRAGMA table_info(admins);")
-                admin_cols = [r["name"] for r in cursor.fetchall() if isinstance(r, dict) and "name" in r]
+                admin_cols = [r[1] if isinstance(r, (list, tuple)) else r["name"] for r in cursor.fetchall()]
                 if "email" not in admin_cols:
                     cursor.execute("ALTER TABLE admins ADD COLUMN email TEXT;")
             except Exception:

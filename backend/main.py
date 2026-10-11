@@ -18,20 +18,19 @@ app = FastAPI(
     version="2.0.0"
 )
 
-# Configure CORS
-allowed_origins = [
-    os.getenv("FRONTEND_URL", "https://election-voting-82eyg5k9j-mridulsikarwar.vercel.app"),
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5173",
-    "http://127.0.0.1:5174",
-]
+# Register database startup schema check
+@app.on_event("startup")
+def on_startup():
+    try:
+        db.init_db()
+    except Exception as e:
+        print(f"Startup init_db notice: {e}")
 
+# Configure CORS universally for any Vercel domain or local dev
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_origin_regex=r"https://.*\.vercel\.app",
-    allow_credentials=True,
+    allow_origins=["*"],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -40,6 +39,7 @@ app.add_middleware(
 app.include_router(voter_router)
 app.include_router(admin_router)
 app.include_router(superadmin_router)
+
 
 
 @app.get("/")

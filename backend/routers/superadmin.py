@@ -203,7 +203,7 @@ def list_voter_turnouts(campus: Optional[str] = Query(None, description="Optiona
     List all recorded voter turnouts including voter identity and candidate voted for (with 15s delay).
     """
     try:
-        turnouts = db.get_voters_turnout_records(campus=campus, min_age_seconds=15)
+        turnouts = db.get_voters_turnout_records(campus=campus, min_age_seconds=0)
         return {
             "success": True,
             "total": len(turnouts),
@@ -261,7 +261,7 @@ def list_candidates(campus: Optional[str] = Query(None, description="Optional ca
     List all election candidates across clubs with their live vote counts (with 15s delay).
     """
     try:
-        candidates = db.get_all_candidates(campus=campus, min_age_seconds=15)
+        candidates = db.get_all_candidates(campus=campus, min_age_seconds=0)
         return {
             "success": True,
             "total": len(candidates),

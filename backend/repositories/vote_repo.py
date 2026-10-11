@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional, List, Dict, Any
 from core.database import get_db
 from repositories.student_repo import get_student_by_email_or_id
@@ -239,77 +239,120 @@ def reset_vote_by_id(vote_id: str) -> Dict[str, Any]:
         }
 
 
-def get_all_votes_with_details(campus: Optional[str] = None) -> List[Dict[str, Any]]:
+def get_all_votes_with_details(campus: Optional[str] = None, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
     """
-    Fetch comprehensive audit logs with voter and club details (strictly anonymized: candidate choice is not stored/revealed).
+    Fetch comprehensive audit logs with voter, candidate and club details.
+    Supports optional min_age_seconds delay for public/superadmin portals.
     """
     with get_db() as conn:
+        params = []
+        where_clauses = []
+        if min_age_seconds > 0:
+            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
+            where_clauses.append("v.created_at <= ?")
+            params.append(cutoff)
+
+        if campus:
+            where_clauses.append("(LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?))")
+            params.extend([campus.strip(), campus.strip()])
+
         query = """
             SELECT 
                 v.id AS vote_id,
                 v.student_id,
-                s.name AS student_name,
+                COALESCE(s.name, v.student_id) AS student_name,
                 s.email AS student_email,
                 s.department AS student_department,
-                s.campus AS student_campus,
+                COALESCE(s.campus, cl.campus) AS student_campus,
                 v.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
+                v.candidate_id,
+                COALESCE(cand_s.name, cand_s2.name, v.candidate_id) AS candidate_name,
+                COALESCE(cand_s.department, '') AS candidate_department,
                 v.created_at AS voted_at
             FROM votes v
-            JOIN students s ON v.student_id = s.enrollment_id
+            LEFT JOIN students s ON LOWER(TRIM(v.student_id)) = LOWER(TRIM(s.enrollment_id))
             JOIN clubs cl ON v.club_id = cl.id
+            LEFT JOIN candidates c ON (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id)))
+            LEFT JOIN students cand_s ON LOWER(TRIM(c.student_id)) = LOWER(TRIM(cand_s.enrollment_id))
+            LEFT JOIN students cand_s2 ON LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(cand_s2.enrollment_id))
         """
-        params = []
-        if campus:
-            query += " WHERE LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?)"
-            params.extend([campus.strip(), campus.strip()])
+        if where_clauses:
+            query += " WHERE " + " AND ".join(where_clauses)
         query += " ORDER BY v.created_at DESC"
         rows = conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
 
-def get_voters_turnout_records(campus: Optional[str] = None) -> List[Dict[str, Any]]:
+def get_voters_turnout_records(campus: Optional[str] = None, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
     """
-    Fetch distinct voters who have cast ballots with their participation summary.
+    Fetch distinct voters who have cast ballots with their participation summary,
+    including voter details and candidate voted for.
+    Supports optional min_age_seconds delay for public/superadmin portals.
     """
     with get_db() as conn:
+        params = []
+        where_clauses = []
+        if min_age_seconds > 0:
+            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
+            where_clauses.append("v.created_at <= ?")
+            params.append(cutoff)
+
+        if campus:
+            where_clauses.append("(LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?))")
+            params.extend([campus.strip(), campus.strip()])
+
         query = """
             SELECT 
                 v.id AS vote_id,
                 v.student_id,
-                s.name AS student_name,
+                COALESCE(s.name, v.student_id) AS student_name,
                 s.email AS student_email,
                 s.department AS student_department,
-                s.campus AS student_campus,
+                COALESCE(s.campus, cl.campus) AS student_campus,
                 v.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
+                v.candidate_id,
+                COALESCE(cand_s.name, cand_s2.name, v.candidate_id) AS candidate_name,
+                COALESCE(cand_s.department, '') AS candidate_department,
                 v.created_at AS voted_at
             FROM votes v
-            JOIN students s ON v.student_id = s.enrollment_id
+            LEFT JOIN students s ON LOWER(TRIM(v.student_id)) = LOWER(TRIM(s.enrollment_id))
             JOIN clubs cl ON v.club_id = cl.id
+            LEFT JOIN candidates c ON (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id)))
+            LEFT JOIN students cand_s ON LOWER(TRIM(c.student_id)) = LOWER(TRIM(cand_s.enrollment_id))
+            LEFT JOIN students cand_s2 ON LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(cand_s2.enrollment_id))
         """
-        params = []
-        if campus:
-            query += " WHERE LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?)"
-            params.extend([campus.strip(), campus.strip()])
+        if where_clauses:
+            query += " WHERE " + " AND ".join(where_clauses)
         query += " ORDER BY v.created_at DESC"
         rows = conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
 
-def get_total_votes_count(campus: Optional[str] = None) -> int:
+def get_total_votes_count(campus: Optional[str] = None, min_age_seconds: int = 0) -> int:
     """
-    Fetch total votes count, optionally filtered by campus.
+    Fetch total votes count, optionally filtered by campus and min_age_seconds.
     """
     with get_db() as conn:
+        params = []
+        where_clauses = []
+        if min_age_seconds > 0:
+            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
+            where_clauses.append("v.created_at <= ?")
+            params.append(cutoff)
+
         if campus:
-            row = conn.execute("""
-                SELECT COUNT(*) AS count FROM votes v
-                JOIN clubs cl ON v.club_id = cl.id
-                WHERE LOWER(cl.campus) = LOWER(?)
-            """, (campus.strip(),)).fetchone()
-        else:
-            row = conn.execute("SELECT COUNT(*) AS count FROM votes").fetchone()
+            where_clauses.append("LOWER(cl.campus) = LOWER(?)")
+            params.append(campus.strip())
+
+        query = "SELECT COUNT(*) AS count FROM votes v"
+        if campus:
+            query += " JOIN clubs cl ON v.club_id = cl.id"
+        if where_clauses:
+            query += " WHERE " + " AND ".join(where_clauses)
+
+        row = conn.execute(query, params).fetchone()
         return row["count"] if row else 0

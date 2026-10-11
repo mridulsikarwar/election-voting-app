@@ -28,8 +28,8 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
         ).fetchall()
         voted_club_ids = [r["club_id"] for r in voted_rows]
 
-    # Batch fetch all candidates for this campus
-    all_candidates = get_all_candidates(campus=student_campus)
+    # Batch fetch all candidates for this campus (with 15s delay)
+    all_candidates = get_all_candidates(campus=student_campus, min_age_seconds=15)
     candidates_by_club = defaultdict(list)
     for c in all_candidates:
         candidates_by_club[c["club_id"]].append({
