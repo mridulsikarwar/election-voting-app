@@ -100,7 +100,9 @@ def get_voter_clubs(campus: Optional[str] = None):
                         "department": c["student_department"],
                         "campus": c["student_campus"],
                         "position": c.get("position", "President"),
-                        "votes": c["votes_count"]
+                        "votes": c["votes_count"],
+                        "image_url": c.get("image_url") or "",
+                        "manifesto": c.get("manifesto") or ""
                     }
                     for c in candidates
                 ]

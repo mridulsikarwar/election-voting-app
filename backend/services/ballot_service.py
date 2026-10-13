@@ -43,7 +43,9 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
             "department": c["student_department"],
             "campus": c["student_campus"],
             "position": c.get("position", "President"),
-            "votes": c["votes_count"]
+            "votes": c["votes_count"],
+            "image_url": c.get("image_url") or "",
+            "manifesto": c.get("manifesto") or ""
         })
     
     clubs_ballot = []

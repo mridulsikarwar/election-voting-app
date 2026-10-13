@@ -84,4 +84,13 @@ class AddCandidateRequest(BaseModel):
     student_id: str
     club_id: str
     position: Optional[str] = "President"
+    image_url: Optional[str] = None
+    manifesto: Optional[str] = None
+
+
+class UpdateCandidateRequest(BaseModel):
+    position: Optional[str] = None
+    image_url: Optional[str] = None
+    manifesto: Optional[str] = None
+
 

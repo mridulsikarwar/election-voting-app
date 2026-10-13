@@ -7,6 +7,7 @@ if BACKEND_DIR not in sys.path:
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from routers.voter import router as voter_router
 from routers.admin import router as admin_router
 from routers.superadmin import router as superadmin_router
@@ -17,6 +18,12 @@ app = FastAPI(
     description="Secure Election Voting Web Application with Role-Based Portals & Real-Time SQLite Database",
     version="2.0.0"
 )
+
+# Ensure uploads directory exists and mount for direct static access
+project_root = os.path.dirname(BACKEND_DIR)
+uploads_dir = os.path.join(project_root, "data", "uploads")
+os.makedirs(uploads_dir, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
 
 # Register database startup schema check
 @app.on_event("startup")

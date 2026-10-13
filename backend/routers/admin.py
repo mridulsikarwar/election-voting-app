@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import APIRouter, HTTPException, status, Query
+from fastapi import APIRouter, HTTPException, status, Query, File, UploadFile
 
 from models.admin_models import (
     GoogleAuthRequest,
@@ -10,8 +10,14 @@ from models.admin_models import (
     AddStudentRequest,
     BulkStudentUploadRequest,
     AddCandidateRequest,
+    UpdateCandidateRequest,
 )
 from services.google_auth_service import verify_google_id_token
+from services.cloudinary_service import (
+    upload_image_to_cloudinary,
+    is_cloudinary_configured,
+    get_cloudinary_config
+)
 import repositories as db
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
@@ -197,7 +203,9 @@ def get_admin_dashboard_data(
                 "department": c["student_department"],
                 "campus": c["student_campus"],
                 "position": c.get("position", "President"),
-                "votes": c["votes_count"]
+                "votes": c["votes_count"],
+                "image_url": c.get("image_url") or "",
+                "manifesto": c.get("manifesto") or ""
             })
 
         clubs_with_candidates = []
@@ -441,6 +449,42 @@ def clear_students_endpoint(campus: Optional[str] = Query(None, description="Opt
     }
 
 
+@router.get("/cloudinary-config")
+def get_cloudinary_status():
+    """
+    Check if Cloudinary integration is configured with credentials.
+    """
+    config = get_cloudinary_config()
+    return {
+        "success": True,
+        "configured": is_cloudinary_configured(),
+        "cloud_name": config.get("cloud_name"),
+        "has_preset": bool(config.get("upload_preset")),
+        "upload_preset": config.get("upload_preset")
+    }
+
+
+@router.post("/upload-candidate-image")
+async def upload_candidate_image_endpoint(file: UploadFile = File(...)):
+    """
+    Upload a candidate photo to Cloudinary (or fallback to local uploads).
+    """
+    try:
+        contents = await file.read()
+        if len(contents) > 10 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="Image file exceeds maximum 10MB limit.")
+        res = upload_image_to_cloudinary(
+            file_bytes=contents,
+            filename=file.filename or "candidate.jpg",
+            content_type=file.content_type or "image/jpeg"
+        )
+        return res
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Image upload failed: {str(e)}")
+
+
 @router.post("/add-candidate")
 def add_candidate_endpoint(req: AddCandidateRequest):
     """
@@ -453,7 +497,9 @@ def add_candidate_endpoint(req: AddCandidateRequest):
         candidate = db.add_candidate(
             student_id=req.student_id,
             club_id=req.club_id,
-            position=req.position or "President"
+            position=req.position or "President",
+            image_url=req.image_url,
+            manifesto=req.manifesto
         )
         return {
             "success": True,
@@ -468,6 +514,29 @@ def add_candidate_endpoint(req: AddCandidateRequest):
                 status_code=409, 
                 detail=f"Student '{req.student_id}' is already registered as a candidate in an election."
             )
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.put("/update-candidate/{candidate_id}")
+def update_candidate_endpoint(candidate_id: str, req: UpdateCandidateRequest):
+    """
+    Update candidate office position, Cloudinary photo URL, or manifesto statement.
+    """
+    try:
+        candidate = db.update_candidate(
+            candidate_id=candidate_id,
+            position=req.position,
+            image_url=req.image_url,
+            manifesto=req.manifesto
+        )
+        if not candidate:
+            raise HTTPException(status_code=404, detail="Candidate not found.")
+        return {
+            "success": True,
+            "message": f"Candidate '{candidate['student_name']}' updated successfully.",
+            "candidate": candidate
+        }
+    except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
 

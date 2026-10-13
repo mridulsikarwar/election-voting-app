@@ -8,6 +8,7 @@ export default function ClubBallotCard({
   selectedPresidentId = null,
   selectedVicePresidentId = null,
   onSelectCandidate,
+  onViewDetails,
   isVotingActive = true
 }) {
   const allCandidates = club.candidates || [];
@@ -159,9 +160,10 @@ export default function ClubBallotCard({
               {presCandidates.map(candidate => (
                 <CandidateCard
                   key={candidate.id}
-                  candidate={candidate}
+                  candidate={{ ...candidate, club_name: club.name }}
                   isSelected={selectedPresidentId === candidate.id}
                   onSelect={() => onSelectCandidate(club.id, 'President', candidate.id)}
+                  onViewDetails={onViewDetails}
                   disabled={!isVotingActive}
                 />
               ))}
@@ -221,9 +223,10 @@ export default function ClubBallotCard({
               {vpCandidates.map(candidate => (
                 <CandidateCard
                   key={candidate.id}
-                  candidate={candidate}
+                  candidate={{ ...candidate, club_name: club.name }}
                   isSelected={selectedVicePresidentId === candidate.id}
                   onSelect={() => onSelectCandidate(club.id, 'Vice President', candidate.id)}
+                  onViewDetails={onViewDetails}
                   disabled={!isVotingActive}
                 />
               ))}

@@ -20,6 +20,7 @@ import AddCampusModal from './admin/modals/AddCampusModal';
 import EditCampusModal from './admin/modals/EditCampusModal';
 import AddClubModal from './admin/modals/AddClubModal';
 import AddCandidateModal from './admin/modals/AddCandidateModal';
+import EditCandidateModal from './admin/modals/EditCandidateModal';
 import AddStudentModal from './admin/modals/AddStudentModal';
 import BulkUploadModal from './admin/modals/BulkUploadModal';
 
@@ -77,6 +78,8 @@ export default function AdminPortal({
   const [editingCampus, setEditingCampus] = useState(null);
   const [showAddClubModal, setShowAddClubModal] = useState(false);
   const [showAddCandidateModal, setShowAddCandidateModal] = useState(false);
+  const [showEditCandidateModal, setShowEditCandidateModal] = useState(false);
+  const [editingCandidate, setEditingCandidate] = useState(null);
   const [candidatePrefillCampus, setCandidatePrefillCampus] = useState('');
   const [candidatePrefillClubId, setCandidatePrefillClubId] = useState('');
   const [showAddStudentModal, setShowAddStudentModal] = useState(false);
@@ -302,9 +305,9 @@ export default function AdminPortal({
     setShowAddCandidateModal(true);
   };
 
-  const handleAddCandidate = async (studentId, clubId, position = 'President') => {
+  const handleAddCandidate = async (studentId, clubId, position = 'President', imageUrl = '', manifesto = '') => {
     try {
-      const data = await adminApi.addCandidate(studentId, clubId, position);
+      const data = await adminApi.addCandidate(studentId, clubId, position, imageUrl, manifesto);
       if (data.success) {
         triggerAlert('success', `Candidate '${data.candidate.student_name}' registered as ${data.candidate.position || position} successfully!`);
         setShowAddCandidateModal(false);
@@ -314,6 +317,26 @@ export default function AdminPortal({
       }
     } catch (err) {
       triggerAlert('error', err.message || 'Error adding candidate.');
+    }
+  };
+
+  const handleOpenEditCandidate = (candidate) => {
+    setEditingCandidate(candidate);
+    setShowEditCandidateModal(true);
+  };
+
+  const handleUpdateCandidate = async (candidateId, updateData) => {
+    try {
+      const data = await adminApi.updateCandidate(candidateId, updateData);
+      if (data.success) {
+        triggerAlert('success', `✓ Candidate '${data.candidate.name}' updated successfully!`);
+        setShowEditCandidateModal(false);
+        fetchDashboardData();
+      } else {
+        triggerAlert('error', data.detail || 'Failed to update candidate.');
+      }
+    } catch (err) {
+      triggerAlert('error', err.message || 'Error updating candidate.');
     }
   };
 
@@ -473,6 +496,7 @@ export default function AdminPortal({
           clubs={dashboardData.clubs}
           onOpenAddClubModal={() => setShowAddClubModal(true)}
           onOpenAddCandidateModal={handleOpenAddCandidate}
+          onEditCandidate={handleOpenEditCandidate}
           onToggleClubStatus={handleToggleClubStatus}
           onDeleteClub={handleDeleteClub}
           onDeleteCandidate={handleDeleteCandidate}
@@ -531,6 +555,13 @@ export default function AdminPortal({
         defaultClubId={candidatePrefillClubId}
         defaultPosition={candidatePrefillPosition}
         onAddCandidate={handleAddCandidate}
+      />
+
+      <EditCandidateModal
+        isOpen={showEditCandidateModal}
+        onClose={() => setShowEditCandidateModal(false)}
+        candidate={editingCandidate}
+        onUpdateCandidate={handleUpdateCandidate}
       />
 
       <AddStudentModal

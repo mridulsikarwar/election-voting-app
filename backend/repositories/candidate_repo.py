@@ -33,6 +33,8 @@ def get_candidates_by_club(club_id: str, min_age_seconds: int = 0) -> List[Dict[
                 cl.campus AS club_campus,
                 COALESCE(c.position, 'President') AS position,
                 COALESCE(({vote_subquery}), 0) AS votes_count,
+                COALESCE(c.image_url, '') AS image_url,
+                COALESCE(c.manifesto, '') AS manifesto,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id
@@ -69,6 +71,8 @@ def get_candidate_by_id(candidate_id: str, min_age_seconds: int = 0) -> Optional
                 cl.campus AS club_campus,
                 COALESCE(c.position, 'President') AS position,
                 COALESCE(({vote_subquery}), 0) AS votes_count,
+                COALESCE(c.image_url, '') AS image_url,
+                COALESCE(c.manifesto, '') AS manifesto,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id
@@ -78,10 +82,17 @@ def get_candidate_by_id(candidate_id: str, min_age_seconds: int = 0) -> Optional
         return dict(row) if row else None
 
 
-def add_candidate(student_id: str, club_id: str, position: str = "President", candidate_id: Optional[str] = None) -> Dict[str, Any]:
+def add_candidate(
+    student_id: str, 
+    club_id: str, 
+    position: str = "President", 
+    candidate_id: Optional[str] = None,
+    image_url: Optional[str] = None,
+    manifesto: Optional[str] = None
+) -> Dict[str, Any]:
     """
     Assign a registered student as a candidate in a club, verifying campus integrity.
-    Supports differentiating between 'President' and 'Vice President'.
+    Supports differentiating between 'President' and 'Vice President', with image URL and manifesto.
     """
     student = get_student_by_id(student_id)
     if not student:
@@ -99,11 +110,46 @@ def add_candidate(student_id: str, club_id: str, position: str = "President", ca
     cand_id = candidate_id or f"cand-{int(datetime.now().timestamp() * 1000)}"
     with get_db() as conn:
         conn.execute("""
-            INSERT INTO candidates (id, student_id, club_id, position, votes_count)
-            VALUES (?, ?, ?, ?, 0)
-        """, (cand_id, student_id.strip(), club_id.strip(), normalized_pos))
+            INSERT INTO candidates (id, student_id, club_id, position, votes_count, image_url, manifesto)
+            VALUES (?, ?, ?, ?, 0, ?, ?)
+        """, (cand_id, student_id.strip(), club_id.strip(), normalized_pos, image_url.strip() if image_url else None, manifesto.strip() if manifesto else None))
         conn.commit()
     return get_candidate_by_id(cand_id)
+
+
+def update_candidate(
+    candidate_id: str,
+    position: Optional[str] = None,
+    image_url: Optional[str] = None,
+    manifesto: Optional[str] = None
+) -> Optional[Dict[str, Any]]:
+    """
+    Update candidate office position, Cloudinary photo URL, or campaign manifesto.
+    """
+    cand = get_candidate_by_id(candidate_id)
+    if not cand:
+        return None
+
+    updates = []
+    params = []
+    if position is not None:
+        normalized_pos = "Vice President" if "vice" in position.strip().lower() else "President"
+        updates.append("position = ?")
+        params.append(normalized_pos)
+    if image_url is not None:
+        updates.append("image_url = ?")
+        params.append(image_url.strip() if image_url else None)
+    if manifesto is not None:
+        updates.append("manifesto = ?")
+        params.append(manifesto.strip() if manifesto else None)
+
+    if updates:
+        params.append(candidate_id.strip())
+        with get_db() as conn:
+            conn.execute(f"UPDATE candidates SET {', '.join(updates)} WHERE id = ?", params)
+            conn.commit()
+
+    return get_candidate_by_id(candidate_id)
 
 
 def get_all_candidates(campus: Optional[str] = None, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
@@ -133,6 +179,8 @@ def get_all_candidates(campus: Optional[str] = None, min_age_seconds: int = 0) -
                 cl.campus AS club_campus,
                 COALESCE(c.position, 'President') AS position,
                 COALESCE(({vote_subquery}), 0) AS votes_count,
+                COALESCE(c.image_url, '') AS image_url,
+                COALESCE(c.manifesto, '') AS manifesto,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id

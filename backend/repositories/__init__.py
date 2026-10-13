@@ -46,6 +46,7 @@ from .candidate_repo import (
     reset_candidate_votes,
     reset_all_candidates_votes,
     add_candidate,
+    update_candidate,
     delete_candidate,
 )
 from .vote_repo import (
@@ -98,6 +99,7 @@ __all__ = [
     "reset_candidate_votes",
     "reset_all_candidates_votes",
     "add_candidate",
+    "update_candidate",
     "delete_candidate",
     "has_student_voted_in_club",
     "cast_vote",

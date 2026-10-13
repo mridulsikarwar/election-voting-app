@@ -9,6 +9,7 @@ import ClubBallotCard from './voter/ClubBallotCard';
 import FloatingVoteBar from './voter/FloatingVoteBar';
 import VoteReviewModal from './voter/VoteReviewModal';
 import VoteReceiptStep from './voter/VoteReceiptStep';
+import CandidateDetailsModal from './voter/CandidateDetailsModal';
 import AlertBanner from './common/AlertBanner';
 
 export default function VoterPortal({ 
@@ -31,6 +32,9 @@ export default function VoterPortal({
 
   // Review confirmation modal
   const [showReviewModal, setShowReviewModal] = useState(false);
+
+  // Active candidate for manifesto & details view
+  const [activeDetailCandidate, setActiveDetailCandidate] = useState(null);
 
   // Overall system turnout metrics
   const [totalVotesCast, setTotalVotesCast] = useState(0);
@@ -348,6 +352,7 @@ export default function VoterPortal({
                   selectedPresidentId={selections[`${club.id}__President`]}
                   selectedVicePresidentId={selections[`${club.id}__Vice President`]}
                   onSelectCandidate={handleSelectCandidate}
+                  onViewDetails={setActiveDetailCandidate}
                   isVotingActive={isVotingActive}
                 />
               ))
@@ -367,6 +372,16 @@ export default function VoterPortal({
             isVotingActive={isVotingActive}
             onClear={() => setSelections({})}
             onReview={() => setShowReviewModal(true)}
+          />
+
+          {/* Candidate Profile & Manifesto Details Modal */}
+          <CandidateDetailsModal
+            candidate={activeDetailCandidate}
+            isOpen={Boolean(activeDetailCandidate)}
+            onClose={() => setActiveDetailCandidate(null)}
+            isSelected={Boolean(activeDetailCandidate && selections[`${activeDetailCandidate.club_id}__${activeDetailCandidate.position || 'President'}`] === activeDetailCandidate.id)}
+            onSelectCandidate={(cand) => handleSelectCandidate(cand.club_id, cand.position || 'President', cand.id)}
+            isVotingActive={isVotingActive}
           />
 
           {/* Review Modal */}

@@ -81,6 +81,8 @@ def init_db():
                 club_id TEXT NOT NULL,
                 position TEXT NOT NULL DEFAULT 'President',
                 votes_count INTEGER NOT NULL DEFAULT 0,
+                image_url TEXT,
+                manifesto TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -101,6 +103,8 @@ def init_db():
         if IS_POSTGRES:
             try:
                 cursor.execute("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS position TEXT DEFAULT 'President';")
+                cursor.execute("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS image_url TEXT;")
+                cursor.execute("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS manifesto TEXT;")
             except Exception:
                 pass
             try:
@@ -125,6 +129,10 @@ def init_db():
                 cand_cols = [r[1] if isinstance(r, (list, tuple)) else r["name"] for r in cursor.fetchall()]
                 if "position" not in cand_cols:
                     cursor.execute("ALTER TABLE candidates ADD COLUMN position TEXT DEFAULT 'President';")
+                if "image_url" not in cand_cols:
+                    cursor.execute("ALTER TABLE candidates ADD COLUMN image_url TEXT;")
+                if "manifesto" not in cand_cols:
+                    cursor.execute("ALTER TABLE candidates ADD COLUMN manifesto TEXT;")
             except Exception:
                 pass
 
@@ -157,6 +165,31 @@ def init_db():
                 )
                 WHERE position IS NULL OR position = '';
             """)
+            
+            # Backfill default student portrait URLs & manifestos for candidates without them
+            cursor.execute("SELECT id, student_id, position FROM candidates WHERE image_url IS NULL OR image_url = '';")
+            cands_to_update = cursor.fetchall()
+            sample_portraits = [
+                "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+                "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80",
+                "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
+                "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80",
+                "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80",
+                "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=400&q=80",
+                "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=400&q=80",
+                "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80"
+            ]
+            sample_manifestos = [
+                "Dedicated to fostering inclusive campus activities, expanding student mentorship programs, and driving transparent club governance.",
+                "Committed to organizing hands-on industry workshops, inter-college hackathons, and fostering technology-driven innovation across campus.",
+                "Advocating for student welfare, enhanced campus event participation, and collaborative cross-club initiatives for all departments.",
+                "Passionate about student leadership development, vibrant campus cultural events, and direct communication channels between members and leadership."
+            ]
+            for idx, c in enumerate(cands_to_update):
+                cid = c["id"] if isinstance(c, dict) else c[0]
+                img = sample_portraits[idx % len(sample_portraits)]
+                man = sample_manifestos[idx % len(sample_manifestos)]
+                cursor.execute("UPDATE candidates SET image_url = ?, manifesto = COALESCE(manifesto, ?) WHERE id = ?", (img, man, cid))
         except Exception:
             pass
 

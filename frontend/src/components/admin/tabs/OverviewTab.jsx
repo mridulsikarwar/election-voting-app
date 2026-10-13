@@ -93,11 +93,25 @@ export default function OverviewTab({
                               style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '1rem' }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-                                <div>
-                                  <strong style={{ fontSize: '1.05rem' }}>{cand.name}</strong>
-                                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: '10px' }}>
-                                    ({cand.student_id} • {cand.department})
-                                  </span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                  <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: 'var(--primary-light)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', fontWeight: 800, fontSize: '0.8rem', flexShrink: 0, border: '1px solid var(--border-medium)' }}>
+                                    {cand.image_url ? (
+                                      <img 
+                                        src={cand.image_url} 
+                                        alt={cand.name} 
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                        onError={(e) => { e.currentTarget.style.display = 'none'; }} 
+                                      />
+                                    ) : (
+                                      cand.name?.slice(0, 2).toUpperCase()
+                                    )}
+                                  </div>
+                                  <div>
+                                    <strong style={{ fontSize: '1.05rem' }}>{cand.name}</strong>
+                                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: '8px' }}>
+                                      ({cand.student_id} • {cand.department})
+                                    </span>
+                                  </div>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                   <span style={{ fontWeight: 800, color: 'var(--primary)', fontSize: '1.05rem' }}>
@@ -159,11 +173,25 @@ export default function OverviewTab({
                               style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '1rem' }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-                                <div>
-                                  <strong style={{ fontSize: '1.05rem' }}>{cand.name}</strong>
-                                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: '10px' }}>
-                                    ({cand.student_id} • {cand.department})
-                                  </span>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                  <div style={{ width: '36px', height: '36px', borderRadius: '50%', background: '#ccfbf1', color: '#0f766e', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', fontWeight: 800, fontSize: '0.8rem', flexShrink: 0, border: '1px solid var(--border-medium)' }}>
+                                    {cand.image_url ? (
+                                      <img 
+                                        src={cand.image_url} 
+                                        alt={cand.name} 
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                        onError={(e) => { e.currentTarget.style.display = 'none'; }} 
+                                      />
+                                    ) : (
+                                      cand.name?.slice(0, 2).toUpperCase()
+                                    )}
+                                  </div>
+                                  <div>
+                                    <strong style={{ fontSize: '1.05rem' }}>{cand.name}</strong>
+                                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: '8px' }}>
+                                      ({cand.student_id} • {cand.department})
+                                    </span>
+                                  </div>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                   <span style={{ fontWeight: 800, color: '#0d9488', fontSize: '1.05rem' }}>

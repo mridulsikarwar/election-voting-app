@@ -1,10 +1,11 @@
 import React from 'react';
-import { PlusCircle, Trash2, Power, PowerOff, CheckCircle2, AlertCircle } from 'lucide-react';
+import { PlusCircle, Trash2, Edit2, Power, PowerOff, CheckCircle2, AlertCircle, FileText } from 'lucide-react';
 
 export default function ClubsTab({
   clubs = [],
   onOpenAddClubModal,
   onOpenAddCandidateModal,
+  onEditCandidate,
   onToggleClubStatus,
   onDeleteClub,
   onDeleteCandidate
@@ -136,21 +137,53 @@ export default function ClubsTab({
                       </button>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {presCands.length > 0 ? (
                         presCands.map(cand => (
-                          <div key={cand.id} style={{ background: 'var(--bg-surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '6px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{cand.name}</div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{cand.student_id} • 👑 <strong style={{ color: 'var(--primary)' }}>{cand.votes || 0} Pres votes</strong></div>
+                          <div key={cand.id} style={{ background: 'var(--bg-surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'var(--primary-light)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', fontWeight: 800, fontSize: '0.82rem', flexShrink: 0, border: '1px solid var(--border-medium)' }}>
+                                {cand.image_url ? (
+                                  <img 
+                                    src={cand.image_url} 
+                                    alt={cand.name} 
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                  />
+                                ) : (
+                                  cand.name?.slice(0, 2).toUpperCase()
+                                )}
+                              </div>
+                              <div>
+                                <div style={{ fontWeight: 700, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  {cand.name}
+                                  {cand.manifesto && (
+                                    <span title="Campaign Manifesto set" style={{ fontSize: '0.65rem', background: '#e0e7ff', color: '#4338ca', padding: '1px 5px', borderRadius: '4px', fontWeight: 600 }}>
+                                      Manifesto
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                  {cand.student_id} • 👑 <strong style={{ color: 'var(--primary)' }}>{cand.votes || 0} Pres votes</strong>
+                                </div>
+                              </div>
                             </div>
-                            <button
-                              style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '2px' }}
-                              onClick={() => onDeleteCandidate(cand.id, cand.name)}
-                              title="Remove candidate"
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <button
+                                style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', padding: '4px' }}
+                                onClick={() => onEditCandidate && onEditCandidate({ ...cand, club_name: club.name })}
+                                title="Edit Candidate Photo & Manifesto"
+                              >
+                                <Edit2 size={14} />
+                              </button>
+                              <button
+                                style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px' }}
+                                onClick={() => onDeleteCandidate(cand.id, cand.name)}
+                                title="Remove candidate"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
                         ))
                       ) : (
@@ -176,21 +209,53 @@ export default function ClubsTab({
                       </button>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       {vpCands.length > 0 ? (
                         vpCands.map(cand => (
-                          <div key={cand.id} style={{ background: 'var(--bg-surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '6px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{cand.name}</div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{cand.student_id} • 🎖️ <strong style={{ color: '#0d9488' }}>{cand.votes || 0} VP votes</strong></div>
+                          <div key={cand.id} style={{ background: 'var(--bg-surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: '#ccfbf1', color: '#0f766e', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', fontWeight: 800, fontSize: '0.82rem', flexShrink: 0, border: '1px solid var(--border-medium)' }}>
+                                {cand.image_url ? (
+                                  <img 
+                                    src={cand.image_url} 
+                                    alt={cand.name} 
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                  />
+                                ) : (
+                                  cand.name?.slice(0, 2).toUpperCase()
+                                )}
+                              </div>
+                              <div>
+                                <div style={{ fontWeight: 700, fontSize: '0.86rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                  {cand.name}
+                                  {cand.manifesto && (
+                                    <span title="Campaign Manifesto set" style={{ fontSize: '0.65rem', background: '#e0e7ff', color: '#4338ca', padding: '1px 5px', borderRadius: '4px', fontWeight: 600 }}>
+                                      Manifesto
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                                  {cand.student_id} • 🎖️ <strong style={{ color: '#0d9488' }}>{cand.votes || 0} VP votes</strong>
+                                </div>
+                              </div>
                             </div>
-                            <button
-                              style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '2px' }}
-                              onClick={() => onDeleteCandidate(cand.id, cand.name)}
-                              title="Remove candidate"
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <button
+                                style={{ background: 'none', border: 'none', color: '#0d9488', cursor: 'pointer', padding: '4px' }}
+                                onClick={() => onEditCandidate && onEditCandidate({ ...cand, club_name: club.name })}
+                                title="Edit Candidate Photo & Manifesto"
+                              >
+                                <Edit2 size={14} />
+                              </button>
+                              <button
+                                style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '4px' }}
+                                onClick={() => onDeleteCandidate(cand.id, cand.name)}
+                                title="Remove candidate"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
                         ))
                       ) : (

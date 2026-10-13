@@ -56,11 +56,43 @@ export default function VoteReviewModal({
                     <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Dept: {cand?.department || 'General'}</span>
                   </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <span style={{ color: isVP ? '#0d9488' : 'var(--primary)', fontWeight: 800, fontSize: '0.98rem' }}>
-                    {cand?.name}
-                  </span>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{cand?.student_id}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ textAlign: 'right' }}>
+                    <span style={{ color: isVP ? '#0d9488' : 'var(--primary)', fontWeight: 800, fontSize: '0.98rem' }}>
+                      {cand?.name}
+                    </span>
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{cand?.student_id}</div>
+                  </div>
+                  {cand?.image_url ? (
+                    <img
+                      src={cand.image_url}
+                      alt={cand.name}
+                      style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '50%',
+                        objectFit: 'cover',
+                        border: `2px solid ${isVP ? '#0d9488' : 'var(--primary)'}`
+                      }}
+                      onError={(e) => { e.target.style.display = 'none'; }}
+                    />
+                  ) : (
+                    <div style={{
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '50%',
+                      background: isVP ? '#ccfbf1' : 'var(--primary-light)',
+                      color: isVP ? '#0f766e' : 'var(--primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 800,
+                      fontSize: '0.85rem',
+                      border: `2px solid ${isVP ? '#99f6e4' : 'var(--primary-border)'}`
+                    }}>
+                      {(cand?.name || 'C')[0]}
+                    </div>
+                  )}
                 </div>
               </div>
             );

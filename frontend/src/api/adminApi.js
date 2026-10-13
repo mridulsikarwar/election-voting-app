@@ -69,15 +69,39 @@ export const adminApi = {
       method: 'DELETE'
     }),
 
-  addCandidate: (studentId, clubId, position = 'President') => {
+  getCloudinaryConfig: () =>
+    apiClient('/api/admin/cloudinary-config'),
+
+  uploadCandidateImage: (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiClient('/api/admin/upload-candidate-image', {
+      method: 'POST',
+      body: formData
+    });
+  },
+
+  addCandidate: (studentId, clubId, position = 'President', imageUrl = '', manifesto = '') => {
     const body = typeof studentId === 'object'
       ? studentId
-      : { student_id: studentId, club_id: clubId, position: position || 'President' };
+      : { 
+          student_id: studentId, 
+          club_id: clubId, 
+          position: position || 'President',
+          image_url: imageUrl || '',
+          manifesto: manifesto || ''
+        };
     return apiClient('/api/admin/add-candidate', {
       method: 'POST',
       body
     });
   },
+
+  updateCandidate: (candidateId, data) =>
+    apiClient(`/api/admin/update-candidate/${candidateId}`, {
+      method: 'PUT',
+      body: data
+    }),
 
   deleteCandidate: (candidateId) =>
     apiClient(`/api/admin/delete-candidate/${candidateId}`, {
