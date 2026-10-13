@@ -54,7 +54,7 @@ export default function CampusesTab({
               <th>Voting Status</th>
               <th>Students</th>
               <th>Clubs</th>
-              <th>Votes Cast</th>
+              <th>Ballots & Race Tally</th>
               <th>Voting Control</th>
               <th>Actions</th>
             </tr>
@@ -117,7 +117,19 @@ export default function CampusesTab({
                   </td>
                   <td><strong>{campus.students_count || 0}</strong></td>
                   <td><strong>{campus.clubs_count || 0}</strong></td>
-                  <td><span style={{ color: 'var(--success)', fontWeight: 700 }}>{campus.votes_count || 0}</span></td>
+                  <td>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)' }}>
+                        👑 {campus.president_votes !== undefined ? campus.president_votes : 0} Pres
+                      </span>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0d9488' }}>
+                        🎖️ {campus.vice_president_votes !== undefined ? campus.vice_president_votes : 0} VP
+                      </span>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                        🗳️ {campus.votes_count || 0} Total Ballots
+                      </span>
+                    </div>
+                  </td>
                   <td>
                     <button
                       type="button"

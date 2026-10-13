@@ -103,13 +103,28 @@ export default function AdminPortal({
     }
   };
 
+  const anyModalOpen = Boolean(
+    showAddCampusModal ||
+    showEditCampusModal ||
+    showAddClubModal ||
+    showAddCandidateModal ||
+    showAddStudentModal ||
+    showBulkUploadModal
+  );
+
+  // Fetch dashboard data immediately on login or campus filter change
   useEffect(() => {
     if (isAdminLoggedIn) {
       fetchDashboardData();
-      const interval = setInterval(fetchDashboardData, 4000);
-      return () => clearInterval(interval);
     }
   }, [isAdminLoggedIn, selectedCampusFilter]);
+
+  // Periodic polling interval strictly paused when any modal is open
+  useEffect(() => {
+    if (!isAdminLoggedIn || anyModalOpen) return;
+    const interval = setInterval(fetchDashboardData, 5000);
+    return () => clearInterval(interval);
+  }, [isAdminLoggedIn, anyModalOpen, selectedCampusFilter]);
 
   // Alert trigger
   const triggerAlert = (type, message) => {
@@ -413,6 +428,8 @@ export default function AdminPortal({
       {/* Metrics Stats Grid */}
       <AdminStatsGrid
         totalVotes={dashboardData.total_votes}
+        totalPresidentVotes={dashboardData.total_president_votes || 0}
+        totalVicePresidentVotes={dashboardData.total_vice_president_votes || 0}
         totalCampuses={dashboardData.total_campuses}
         totalClubs={dashboardData.total_clubs}
         totalStudents={dashboardData.total_students}

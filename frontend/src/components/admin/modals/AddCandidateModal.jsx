@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Modal from '../../common/Modal';
 
 export default function AddCandidateModal({
@@ -17,9 +17,11 @@ export default function AddCandidateModal({
   const [clubId, setClubId] = useState('');
   const [position, setPosition] = useState('President');
 
-  // Sync selected campus on open or when defaultCampus / campuses update
+  const wasOpenRef = useRef(false);
+
+  // Initialize form fields ONLY once when modal transitions from closed to open
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       let matchedCampus = '';
       if (defaultCampus && campuses.some(c => c.name.toLowerCase() === defaultCampus.toLowerCase())) {
         matchedCampus = campuses.find(c => c.name.toLowerCase() === defaultCampus.toLowerCase()).name;
@@ -31,13 +33,8 @@ export default function AddCandidateModal({
       setSelectedCampus(matchedCampus);
       setStudentId('');
       setPosition(defaultPosition || 'President');
-    }
-  }, [isOpen, defaultCampus, defaultPosition, campuses]);
 
-  // Sync available clubs when selected campus or defaultClubId changes
-  useEffect(() => {
-    if (selectedCampus) {
-      const campusClubs = clubs.filter(c => c.campus.toLowerCase() === selectedCampus.toLowerCase());
+      const campusClubs = clubs.filter(c => c.campus.toLowerCase() === (matchedCampus || '').toLowerCase());
       if (defaultClubId && campusClubs.some(c => c.id === defaultClubId)) {
         setClubId(defaultClubId);
       } else if (campusClubs.length > 0) {
@@ -45,19 +42,31 @@ export default function AddCandidateModal({
       } else {
         setClubId('');
       }
-    } else {
-      setClubId('');
+      wasOpenRef.current = true;
+    } else if (!isOpen) {
+      wasOpenRef.current = false;
     }
-  }, [selectedCampus, defaultClubId, clubs]);
+  }, [isOpen]);
+
+  const handleCampusChange = (newCampus) => {
+    setSelectedCampus(newCampus);
+    setStudentId('');
+    const campusClubs = clubs.filter(c => c.campus.toLowerCase() === newCampus.toLowerCase());
+    setClubId(campusClubs.length > 0 ? campusClubs[0].id : '');
+  };
 
   const campusStudents = students.filter(s => !selectedCampus || s.campus.toLowerCase() === selectedCampus.toLowerCase());
   const campusClubs = clubs.filter(c => !selectedCampus || c.campus.toLowerCase() === selectedCampus.toLowerCase());
+
+  // Set of students already registered as candidates across clubs
+  const existingCandidateStudentIds = new Set(
+    clubs.flatMap(c => (c.candidates || []).map(cand => String(cand.student_id).toLowerCase().trim()))
+  );
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!studentId || !clubId) return;
     onAddCandidate(studentId, clubId, position);
-    setStudentId('');
   };
 
   return (
@@ -69,11 +78,7 @@ export default function AddCandidateModal({
           <select 
             className="form-control"
             value={selectedCampus}
-            onChange={(e) => {
-              const selectedCamp = e.target.value;
-              setSelectedCampus(selectedCamp);
-              setStudentId('');
-            }}
+            onChange={(e) => handleCampusChange(e.target.value)}
             required
           >
             {campuses.length > 0 ? (
@@ -100,11 +105,14 @@ export default function AddCandidateModal({
             required
           >
             <option value="">-- Choose Student ({campusStudents.length} available) --</option>
-            {campusStudents.map(s => (
-              <option key={s.enrollment_id} value={s.enrollment_id}>
-                {s.name} ({s.enrollment_id} - {s.department || 'General'})
-              </option>
-            ))}
+            {campusStudents.map(s => {
+              const isAlreadyCandidate = existingCandidateStudentIds.has(String(s.enrollment_id).toLowerCase().trim());
+              return (
+                <option key={s.enrollment_id} value={s.enrollment_id} disabled={isAlreadyCandidate}>
+                  {s.name} ({s.enrollment_id} - {s.department || 'General'}) {isAlreadyCandidate ? '⚠️ (Already a Candidate)' : ''}
+                </option>
+              );
+            })}
           </select>
           {campusStudents.length === 0 && (
             <small style={{ color: 'var(--danger)', fontSize: '0.8rem', display: 'block', marginTop: '4px' }}>

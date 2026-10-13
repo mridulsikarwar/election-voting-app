@@ -203,7 +203,12 @@ def get_admin_dashboard_data(
         clubs_with_candidates = []
         for club in clubs:
             cands = candidates_by_club.get(club["id"], [])
+            pres_cands = [c for c in cands if c.get("position") == "President"]
+            vp_cands = [c for c in cands if c.get("position") == "Vice President"]
+            pres_votes = sum(c["votes"] for c in pres_cands)
+            vp_votes = sum(c["votes"] for c in vp_cands)
             club_votes = sum(c["votes"] for c in cands)
+
             clubs_with_candidates.append({
                 "id": club["id"],
                 "name": club["name"],
@@ -211,8 +216,29 @@ def get_admin_dashboard_data(
                 "description": club["description"],
                 "is_active": club["is_active"],
                 "votes_cast": club_votes,
-                "candidates": cands
+                "president_votes": pres_votes,
+                "vice_president_votes": vp_votes,
+                "candidates": cands,
+                "president_candidates": pres_cands,
+                "vice_president_candidates": vp_cands
             })
+
+        total_president_votes = sum(1 for v in voter_logs if "vice" not in (v.get("position") or "").strip().lower())
+        total_vice_president_votes = sum(1 for v in voter_logs if "vice" in (v.get("position") or "").strip().lower())
+
+        # Enrich campuses with differentiated president and vice president vote counts
+        for camp in campuses:
+            camp_name = camp.get("name", "").strip().lower()
+            camp["president_votes"] = sum(
+                1 for v in voter_logs 
+                if (v.get("student_campus") or "").strip().lower() == camp_name 
+                and "vice" not in (v.get("position") or "").strip().lower()
+            )
+            camp["vice_president_votes"] = sum(
+                1 for v in voter_logs 
+                if (v.get("student_campus") or "").strip().lower() == camp_name 
+                and "vice" in (v.get("position") or "").strip().lower()
+            )
 
         all_students_master = students if not campus else db.get_students()
         all_clubs_master = clubs if not campus else db.get_clubs(active_only=False)
@@ -221,6 +247,8 @@ def get_admin_dashboard_data(
             "success": True,
             "selected_campus_filter": campus,
             "total_votes": total_votes,
+            "total_president_votes": total_president_votes,
+            "total_vice_president_votes": total_vice_president_votes,
             "total_campuses": len(campuses),
             "total_students": len(students),
             "total_clubs": len(clubs),

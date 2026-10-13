@@ -25,11 +25,15 @@ export default function OverviewTab({
             onChange={(e) => setSelectedClubId(e.target.value)}
             style={{ minWidth: '240px' }}
           >
-            {clubs.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.name} ({c.campus})
-              </option>
-            ))}
+            {clubs.map(c => {
+              const pVotes = c.president_votes !== undefined ? c.president_votes : (c.candidates ? c.candidates.filter(x => (x.position || 'President') === 'President').reduce((s, x) => s + (x.votes || 0), 0) : 0);
+              const vVotes = c.vice_president_votes !== undefined ? c.vice_president_votes : (c.candidates ? c.candidates.filter(x => x.position === 'Vice President').reduce((s, x) => s + (x.votes || 0), 0) : 0);
+              return (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.campus}) — 👑 {pVotes} Pres / 🎖️ {vVotes} VP
+                </option>
+              );
+            })}
           </select>
         </div>
       </div>
@@ -38,8 +42,9 @@ export default function OverviewTab({
         <div>
           {(() => {
             const allCands = selectedClub.candidates || [];
-            const presCands = allCands.filter(c => (c.position || 'President') === 'President');
-            const vpCands = allCands.filter(c => c.position === 'Vice President');
+            const isVp = c => (c.position || '').toLowerCase().includes('vice');
+            const presCands = allCands.filter(c => !isVp(c));
+            const vpCands = allCands.filter(c => isVp(c));
             const presVotes = presCands.reduce((s, c) => s + (c.votes || 0), 0);
             const vpVotes = vpCands.reduce((s, c) => s + (c.votes || 0), 0);
 
