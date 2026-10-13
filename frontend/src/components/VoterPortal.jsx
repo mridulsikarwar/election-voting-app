@@ -187,27 +187,39 @@ export default function VoterPortal({
     }
   };
 
-  // Toggle or select candidate for a specific club
-  const handleSelectCandidate = (clubId, candidateId) => {
+  // Toggle or select candidate for a specific club and office (President / Vice President)
+  const handleSelectCandidate = (clubId, position = 'President', candidateId) => {
     if (!isVotingActive) {
       setErrorMsg(`Voting is currently stopped for ${studentProfile?.campus || 'your campus'}. Selections are disabled.`);
       return;
     }
+    const key = `${clubId}__${position}`;
     setSelections(prev => {
       const updated = { ...prev };
-      if (updated[clubId] === candidateId) {
-        delete updated[clubId];
+      if (updated[key] === candidateId) {
+        delete updated[key];
       } else {
-        updated[clubId] = candidateId;
+        updated[key] = candidateId;
       }
       return updated;
     });
   };
 
-  // Calculate vote progress
-  const votableClubs = ballotClubs.filter(c => !c.has_voted);
+  // Calculate vote progress across distinct offices (President & Vice President)
+  let totalAvailableOffices = 0;
+  ballotClubs.forEach(club => {
+    const presCands = club.president_candidates || (club.candidates || []).filter(c => (c.position || 'President') === 'President');
+    const vpCands = club.vice_president_candidates || (club.candidates || []).filter(c => c.position === 'Vice President');
+    if (presCands.length > 0 && !club.has_voted_president) {
+      totalAvailableOffices += 1;
+    }
+    if (vpCands.length > 0 && !club.has_voted_vice_president) {
+      totalAvailableOffices += 1;
+    }
+  });
+
   const selectedCount = Object.keys(selections).length;
-  const isAllSelected = votableClubs.length > 0 && selectedCount === votableClubs.length;
+  const isAllSelected = totalAvailableOffices > 0 && selectedCount === totalAvailableOffices;
 
   // Submit all votes atomically
   const handleConfirmAndCastVotes = async () => {
@@ -223,10 +235,14 @@ export default function VoterPortal({
       return;
     }
 
-    const votesPayload = Object.entries(selections).map(([clubId, candidateId]) => ({
-      club_id: clubId,
-      candidate_id: candidateId
-    }));
+    const votesPayload = Object.entries(selections).map(([key, candidateId]) => {
+      const [clubId, position] = key.split('__');
+      return {
+        club_id: clubId,
+        candidate_id: candidateId,
+        position: position || 'President'
+      };
+    });
 
     setLoading(true);
     setErrorMsg('');
@@ -316,7 +332,7 @@ export default function VoterPortal({
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--bg-surface)', border: '1px solid var(--border-medium)', padding: '6px 14px', borderRadius: 'var(--radius-full)', fontWeight: 700, fontSize: '0.9rem' }}>
               <span style={{ color: isAllSelected ? 'var(--success)' : 'var(--primary)' }}>
-                {selectedCount} of {votableClubs.length} Clubs Selected
+                {selectedCount} of {totalAvailableOffices} Office Ballots Selected
               </span>
             </div>
           </div>
@@ -329,7 +345,8 @@ export default function VoterPortal({
                   key={club.id}
                   club={club}
                   index={idx}
-                  chosenCandidateId={selections[club.id]}
+                  selectedPresidentId={selections[`${club.id}__President`]}
+                  selectedVicePresidentId={selections[`${club.id}__Vice President`]}
                   onSelectCandidate={handleSelectCandidate}
                   isVotingActive={isVotingActive}
                 />
@@ -345,7 +362,7 @@ export default function VoterPortal({
           <FloatingVoteBar
             studentProfile={studentProfile}
             selectedCount={selectedCount}
-            totalVotableClubs={votableClubs.length}
+            totalVotableClubs={totalAvailableOffices}
             loading={loading}
             isVotingActive={isVotingActive}
             onClear={() => setSelections({})}

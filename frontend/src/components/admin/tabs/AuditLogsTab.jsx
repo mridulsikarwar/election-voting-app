@@ -49,6 +49,7 @@ export default function AuditLogsTab({
               <th>Department</th>
               <th>Campus</th>
               <th>Club Election</th>
+              <th>Office / Position</th>
               <th>Timestamp</th>
             </tr>
           </thead>
@@ -65,12 +66,28 @@ export default function AuditLogsTab({
                   <td>{log.student_department || '—'}</td>
                   <td>📍 {log.student_campus}</td>
                   <td><span style={{ fontWeight: 600 }}>{log.club_name}</span></td>
+                  <td>
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '3px 8px',
+                      borderRadius: 'var(--radius-full)',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      background: log.position === 'Vice President' ? '#ccfbf1' : 'var(--primary-light)',
+                      color: log.position === 'Vice President' ? '#0f766e' : 'var(--primary)',
+                      border: `1px solid ${log.position === 'Vice President' ? '#99f6e4' : 'var(--primary-border)'}`
+                    }}>
+                      {log.position === 'Vice President' ? '🎖️ Vice President' : '👑 President'}
+                    </span>
+                  </td>
                   <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{log.voted_at}</td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                   No vote turnout records matching query.
                 </td>
               </tr>

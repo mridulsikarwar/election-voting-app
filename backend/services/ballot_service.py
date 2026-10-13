@@ -20,13 +20,16 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
     # Strictly fetch clubs belonging to this student's campus
     campus_clubs = get_clubs(active_only=True, campus=student_campus)
     
-    # Fetch all voted clubs for this student in ONE query
+    # Fetch all voted positions for this student in ONE query
     with get_db() as conn:
         voted_rows = conn.execute(
-            "SELECT club_id FROM votes WHERE LOWER(student_id) = LOWER(?)",
+            "SELECT club_id, COALESCE(position, 'President') AS position FROM votes WHERE LOWER(student_id) = LOWER(?)",
             (student["enrollment_id"].strip(),)
         ).fetchall()
-        voted_club_ids = [r["club_id"] for r in voted_rows]
+        
+    voted_positions_by_club = defaultdict(set)
+    for r in voted_rows:
+        voted_positions_by_club[r["club_id"]].add(r["position"])
 
     # Batch fetch all candidates for this campus (with 15s delay)
     all_candidates = get_all_candidates(campus=student_campus, min_age_seconds=15)
@@ -39,25 +42,45 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
             "email": c["student_email"],
             "department": c["student_department"],
             "campus": c["student_campus"],
+            "position": c.get("position", "President"),
             "votes": c["votes_count"]
         })
     
     clubs_ballot = []
     for club in campus_clubs:
-        has_voted = club["id"] in voted_club_ids
-        cands = candidates_by_club.get(club["id"], [])
+        club_id = club["id"]
+        voted_positions = list(voted_positions_by_club.get(club_id, set()))
+        cands = candidates_by_club.get(club_id, [])
+        
+        pres_cands = [c for c in cands if c.get("position") == "President"]
+        vp_cands = [c for c in cands if c.get("position") == "Vice President"]
+
+        has_voted_president = "President" in voted_positions
+        has_voted_vp = "Vice President" in voted_positions
+
+        has_voted_all = (
+            (has_voted_president or len(pres_cands) == 0) and
+            (has_voted_vp or len(vp_cands) == 0) and
+            len(cands) > 0
+        )
         
         clubs_ballot.append({
             "id": club["id"],
             "name": club["name"],
             "campus": club["campus"],
             "description": club["description"],
-            "has_voted": has_voted,
+            "has_voted": has_voted_all,
+            "has_voted_president": has_voted_president,
+            "has_voted_vice_president": has_voted_vp,
+            "voted_positions": voted_positions,
             "votes_cast": sum(c["votes"] for c in cands),
-            "candidates": cands
+            "candidates": cands,
+            "president_candidates": pres_cands,
+            "vice_president_candidates": vp_cands,
         })
 
-    all_campus_voted = (len(campus_clubs) > 0 and len(voted_club_ids) >= len(campus_clubs))
+    voted_club_ids = [c["id"] for c in clubs_ballot if c["has_voted"]]
+    all_campus_voted = (len(campus_clubs) > 0 and all(c["has_voted"] for c in clubs_ballot))
     is_voting_active = bool(campus_info.get("is_voting_active", 1) == 1) if campus_info else False
 
     return {

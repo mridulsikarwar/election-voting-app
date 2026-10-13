@@ -9,11 +9,13 @@ export default function AddCandidateModal({
   clubs = [],
   defaultCampus = 'Bengaluru Campus',
   defaultClubId = '',
+  defaultPosition = 'President',
   onAddCandidate
 }) {
   const [selectedCampus, setSelectedCampus] = useState('');
   const [studentId, setStudentId] = useState('');
   const [clubId, setClubId] = useState('');
+  const [position, setPosition] = useState('President');
 
   // Sync selected campus on open or when defaultCampus / campuses update
   useEffect(() => {
@@ -28,8 +30,9 @@ export default function AddCandidateModal({
       }
       setSelectedCampus(matchedCampus);
       setStudentId('');
+      setPosition(defaultPosition || 'President');
     }
-  }, [isOpen, defaultCampus, campuses]);
+  }, [isOpen, defaultCampus, defaultPosition, campuses]);
 
   // Sync available clubs when selected campus or defaultClubId changes
   useEffect(() => {
@@ -53,7 +56,7 @@ export default function AddCandidateModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!studentId || !clubId) return;
-    onAddCandidate(studentId, clubId);
+    onAddCandidate(studentId, clubId, position);
     setStudentId('');
   };
 
@@ -130,12 +133,57 @@ export default function AddCandidateModal({
           </select>
         </div>
 
+        {/* 4. OFFICE / POSITION SELECTOR */}
+        <div className="form-group">
+          <label className="form-label">
+            🏅 4. Running for Office / Position *
+          </label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            <button
+              type="button"
+              className={`btn ${position === 'President' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '10px 14px',
+                fontWeight: 700,
+                borderColor: position === 'President' ? 'var(--primary)' : 'var(--border-medium)',
+                background: position === 'President' ? 'var(--primary)' : '#ffffff',
+                color: position === 'President' ? '#ffffff' : 'var(--text-main)'
+              }}
+              onClick={() => setPosition('President')}
+            >
+              👑 President
+            </button>
+            <button
+              type="button"
+              className={`btn ${position === 'Vice President' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '10px 14px',
+                fontWeight: 700,
+                borderColor: position === 'Vice President' ? 'var(--primary)' : 'var(--border-medium)',
+                background: position === 'Vice President' ? 'var(--primary)' : '#ffffff',
+                color: position === 'Vice President' ? '#ffffff' : 'var(--text-main)'
+              }}
+              onClick={() => setPosition('Vice President')}
+            >
+              🎖️ Vice President
+            </button>
+          </div>
+        </div>
+
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '1.5rem' }}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
           <button type="submit" className="btn btn-emerald" disabled={campusStudents.length === 0 || !studentId || !clubId}>
-            Register Candidate
+            Register {position} Candidate
           </button>
         </div>
       </form>

@@ -14,6 +14,7 @@ class EligibilityCheckRequest(BaseModel):
 class SingleVoteSelection(BaseModel):
     club_id: str
     candidate_id: str
+    position: Optional[str] = None
 
 
 class CastMultiVoteRequest(BaseModel):
@@ -27,3 +28,4 @@ class CastVoteRequest(BaseModel):
     email: Optional[str] = None
     student_id: Optional[str] = None
     candidate_id: str
+    position: Optional[str] = None

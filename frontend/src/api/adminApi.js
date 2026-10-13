@@ -69,11 +69,15 @@ export const adminApi = {
       method: 'DELETE'
     }),
 
-  addCandidate: (studentId, clubId) =>
-    apiClient('/api/admin/add-candidate', {
+  addCandidate: (studentId, clubId, position = 'President') => {
+    const body = typeof studentId === 'object'
+      ? studentId
+      : { student_id: studentId, club_id: clubId, position: position || 'President' };
+    return apiClient('/api/admin/add-candidate', {
       method: 'POST',
-      body: { student_id: studentId, club_id: clubId }
-    }),
+      body
+    });
+  },
 
   deleteCandidate: (candidateId) =>
     apiClient(`/api/admin/delete-candidate/${candidateId}`, {

@@ -79,6 +79,7 @@ def init_db():
                 id TEXT PRIMARY KEY,
                 student_id TEXT NOT NULL UNIQUE,
                 club_id TEXT NOT NULL,
+                position TEXT NOT NULL DEFAULT 'President',
                 votes_count INTEGER NOT NULL DEFAULT 0,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
@@ -91,12 +92,26 @@ def init_db():
                 student_id TEXT NOT NULL,
                 club_id TEXT NOT NULL,
                 candidate_id TEXT,
+                position TEXT NOT NULL DEFAULT 'President',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
 
-        # SQLite-only legacy schema check
-        if not IS_POSTGRES:
+        # Schema migrations for both PostgreSQL and SQLite
+        if IS_POSTGRES:
+            try:
+                cursor.execute("ALTER TABLE candidates ADD COLUMN IF NOT EXISTS position TEXT DEFAULT 'President';")
+            except Exception:
+                pass
+            try:
+                cursor.execute("ALTER TABLE votes ADD COLUMN IF NOT EXISTS position TEXT DEFAULT 'President';")
+            except Exception:
+                pass
+            try:
+                cursor.execute("DROP INDEX IF EXISTS idx_votes_student_club;")
+            except Exception:
+                pass
+        else:
             try:
                 cursor.execute("PRAGMA table_info(admins);")
                 admin_cols = [r[1] if isinstance(r, (list, tuple)) else r["name"] for r in cursor.fetchall()]
@@ -106,16 +121,53 @@ def init_db():
                 pass
 
             try:
+                cursor.execute("PRAGMA table_info(candidates);")
+                cand_cols = [r[1] if isinstance(r, (list, tuple)) else r["name"] for r in cursor.fetchall()]
+                if "position" not in cand_cols:
+                    cursor.execute("ALTER TABLE candidates ADD COLUMN position TEXT DEFAULT 'President';")
+            except Exception:
+                pass
+
+            try:
+                cursor.execute("PRAGMA table_info(votes);")
+                vote_cols = [r[1] if isinstance(r, (list, tuple)) else r["name"] for r in cursor.fetchall()]
+                if "position" not in vote_cols:
+                    cursor.execute("ALTER TABLE votes ADD COLUMN position TEXT DEFAULT 'President';")
+            except Exception:
+                pass
+
+            try:
                 cursor.execute("DROP TRIGGER IF EXISTS trigger_enforce_one_vote_per_club;")
             except Exception:
                 pass
 
+            try:
+                cursor.execute("DROP INDEX IF EXISTS idx_votes_student_club;")
+            except Exception:
+                pass
+
+        # Backfill any null positions on existing data
+        try:
+            cursor.execute("UPDATE candidates SET position = 'President' WHERE position IS NULL OR position = '';")
+            cursor.execute("""
+                UPDATE votes
+                SET position = COALESCE(
+                    (SELECT c.position FROM candidates c WHERE c.id = votes.candidate_id),
+                    'President'
+                )
+                WHERE position IS NULL OR position = '';
+            """)
+        except Exception:
+            pass
+
         # Indexes
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_candidates_club ON candidates(club_id);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_candidates_position ON candidates(position);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_student ON votes(student_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_club ON votes(club_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_candidate ON votes(candidate_id);")
-        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_votes_student_club ON votes(student_id, club_id);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_position ON votes(position);")
+        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_votes_student_club_position ON votes(student_id, club_id, position);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_students_campus ON students(campus);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_clubs_campus ON clubs(campus);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_campuses_name ON campuses(name);")
@@ -200,9 +252,9 @@ def seed_initial_data(conn):
         if cursor.fetchone()["count"] == 0 and "candidates" in seed_data:
             for cand in seed_data["candidates"]:
                 cursor.execute("""
-                    INSERT OR IGNORE INTO candidates (id, student_id, club_id, votes_count)
-                    VALUES (?, ?, ?, ?)
-                """, (cand["id"], cand["student_id"], cand["club_id"], 0))
+                    INSERT OR IGNORE INTO candidates (id, student_id, club_id, position, votes_count)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (cand["id"], cand["student_id"], cand["club_id"], cand.get("position", "President"), 0))
 
         conn.commit()
     except Exception as e:

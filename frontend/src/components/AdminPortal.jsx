@@ -278,17 +278,20 @@ export default function AdminPortal({
   };
 
   // Candidate handlers
-  const handleOpenAddCandidate = (prefillCampus = '', prefillClubId = '') => {
+  const [candidatePrefillPosition, setCandidatePrefillPosition] = useState('President');
+
+  const handleOpenAddCandidate = (prefillCampus = '', prefillClubId = '', prefillPosition = 'President') => {
     setCandidatePrefillCampus(prefillCampus || currentDefaultCampus);
     setCandidatePrefillClubId(prefillClubId);
+    setCandidatePrefillPosition(prefillPosition || 'President');
     setShowAddCandidateModal(true);
   };
 
-  const handleAddCandidate = async (studentId, clubId) => {
+  const handleAddCandidate = async (studentId, clubId, position = 'President') => {
     try {
-      const data = await adminApi.addCandidate(studentId, clubId);
+      const data = await adminApi.addCandidate(studentId, clubId, position);
       if (data.success) {
-        triggerAlert('success', `Candidate '${data.candidate.student_name}' registered successfully!`);
+        triggerAlert('success', `Candidate '${data.candidate.student_name}' registered as ${data.candidate.position || position} successfully!`);
         setShowAddCandidateModal(false);
         fetchDashboardData();
       } else {
@@ -509,6 +512,7 @@ export default function AdminPortal({
         clubs={dashboardData.all_clubs || dashboardData.clubs || []}
         defaultCampus={candidatePrefillCampus || currentDefaultCampus}
         defaultClubId={candidatePrefillClubId}
+        defaultPosition={candidatePrefillPosition}
         onAddCandidate={handleAddCandidate}
       />
 

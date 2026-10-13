@@ -196,6 +196,7 @@ def get_admin_dashboard_data(
                 "email": c["student_email"],
                 "department": c["student_department"],
                 "campus": c["student_campus"],
+                "position": c.get("position", "President"),
                 "votes": c["votes_count"]
             })
 
@@ -423,11 +424,12 @@ def add_candidate_endpoint(req: AddCandidateRequest):
     try:
         candidate = db.add_candidate(
             student_id=req.student_id,
-            club_id=req.club_id
+            club_id=req.club_id,
+            position=req.position or "President"
         )
         return {
             "success": True,
-            "message": f"Candidate '{candidate['student_name']}' registered successfully for '{candidate['club_name']}'.",
+            "message": f"Candidate '{candidate['student_name']}' registered successfully as {candidate.get('position', 'President')} for '{candidate['club_name']}'.",
             "candidate": candidate
         }
     except ValueError as ve:

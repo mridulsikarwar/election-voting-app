@@ -31,13 +31,14 @@ def get_candidates_by_club(club_id: str, min_age_seconds: int = 0) -> List[Dict[
                 c.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
+                COALESCE(c.position, 'President') AS position,
                 COALESCE(({vote_subquery}), 0) AS votes_count,
                 c.created_at
             FROM candidates c
             JOIN students s ON c.student_id = s.enrollment_id
             JOIN clubs cl ON c.club_id = cl.id
             WHERE c.club_id = ?
-            ORDER BY votes_count DESC, s.name ASC
+            ORDER BY c.position ASC, votes_count DESC, s.name ASC
         """, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -66,6 +67,7 @@ def get_candidate_by_id(candidate_id: str, min_age_seconds: int = 0) -> Optional
                 c.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
+                COALESCE(c.position, 'President') AS position,
                 COALESCE(({vote_subquery}), 0) AS votes_count,
                 c.created_at
             FROM candidates c
@@ -76,9 +78,10 @@ def get_candidate_by_id(candidate_id: str, min_age_seconds: int = 0) -> Optional
         return dict(row) if row else None
 
 
-def add_candidate(student_id: str, club_id: str, candidate_id: Optional[str] = None) -> Dict[str, Any]:
+def add_candidate(student_id: str, club_id: str, position: str = "President", candidate_id: Optional[str] = None) -> Dict[str, Any]:
     """
     Assign a registered student as a candidate in a club, verifying campus integrity.
+    Supports differentiating between 'President' and 'Vice President'.
     """
     student = get_student_by_id(student_id)
     if not student:
@@ -92,12 +95,13 @@ def add_candidate(student_id: str, club_id: str, candidate_id: Optional[str] = N
     if student["campus"].strip().lower() != club["campus"].strip().lower():
         raise ValueError(f"CAMPUS_MISMATCH: Student '{student['name']}' is enrolled in '{student['campus']}' but club '{club['name']}' is assigned to '{club['campus']}'. Candidate and club must belong to the same campus.")
 
+    normalized_pos = "Vice President" if "vice" in (position or "").strip().lower() else "President"
     cand_id = candidate_id or f"cand-{int(datetime.now().timestamp() * 1000)}"
     with get_db() as conn:
         conn.execute("""
-            INSERT INTO candidates (id, student_id, club_id, votes_count)
-            VALUES (?, ?, ?, 0)
-        """, (cand_id, student_id.strip(), club_id.strip()))
+            INSERT INTO candidates (id, student_id, club_id, position, votes_count)
+            VALUES (?, ?, ?, ?, 0)
+        """, (cand_id, student_id.strip(), club_id.strip(), normalized_pos))
         conn.commit()
     return get_candidate_by_id(cand_id)
 
@@ -127,6 +131,7 @@ def get_all_candidates(campus: Optional[str] = None, min_age_seconds: int = 0) -
                 c.club_id,
                 cl.name AS club_name,
                 cl.campus AS club_campus,
+                COALESCE(c.position, 'President') AS position,
                 COALESCE(({vote_subquery}), 0) AS votes_count,
                 c.created_at
             FROM candidates c
@@ -136,7 +141,7 @@ def get_all_candidates(campus: Optional[str] = None, min_age_seconds: int = 0) -
         if campus:
             query += " WHERE LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?)"
             params.extend([campus.strip(), campus.strip()])
-        query += " ORDER BY cl.name ASC, votes_count DESC, s.name ASC"
+        query += " ORDER BY cl.name ASC, c.position ASC, votes_count DESC, s.name ASC"
         rows = conn.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 

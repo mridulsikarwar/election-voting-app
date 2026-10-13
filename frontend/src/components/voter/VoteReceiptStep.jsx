@@ -50,7 +50,19 @@ export default function VoteReceiptStep({ receiptData, onSignOut }) {
             {receiptData.ballots && receiptData.ballots.map(ballot => (
               <div key={ballot.vote_id} style={{ padding: '10px 14px', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)' }}>{ballot.club_name}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-main)' }}>{ballot.club_name}</span>
+                    <span style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      padding: '1px 8px',
+                      borderRadius: 'var(--radius-full)',
+                      background: ballot.position === 'Vice President' ? '#ccfbf1' : 'var(--primary-light)',
+                      color: ballot.position === 'Vice President' ? '#0f766e' : 'var(--primary)'
+                    }}>
+                      {ballot.position === 'Vice President' ? '🎖️ Vice President' : '👑 President'}
+                    </span>
+                  </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
                     Receipt Code: <span style={{ color: 'var(--success)', fontWeight: 600 }}>{ballot.vote_id}</span>
                   </div>

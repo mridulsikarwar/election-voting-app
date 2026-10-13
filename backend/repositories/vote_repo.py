@@ -8,15 +8,21 @@ from repositories.club_repo import get_club_by_id
 from repositories.candidate_repo import get_candidate_by_id
 
 
-def has_student_voted_in_club(student_id: str, club_id: str) -> bool:
+def has_student_voted_in_club(student_id: str, club_id: str, position: Optional[str] = None) -> bool:
     """
-    Check if student has already voted in a particular club election.
+    Check if student has already voted in a particular club election, optionally for a specific position (President / Vice President).
     """
     with get_db() as conn:
-        row = conn.execute("""
-            SELECT 1 FROM votes
-            WHERE LOWER(student_id) = LOWER(?) AND club_id = ?
-        """, (student_id.strip(), club_id.strip())).fetchone()
+        if position:
+            row = conn.execute("""
+                SELECT 1 FROM votes
+                WHERE LOWER(student_id) = LOWER(?) AND club_id = ? AND LOWER(COALESCE(position, 'President')) = LOWER(?)
+            """, (student_id.strip(), club_id.strip(), position.strip())).fetchone()
+        else:
+            row = conn.execute("""
+                SELECT 1 FROM votes
+                WHERE LOWER(student_id) = LOWER(?) AND club_id = ?
+            """, (student_id.strip(), club_id.strip())).fetchone()
         return bool(row)
 
 
@@ -27,8 +33,8 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
       1. Student exists and identifies their registered campus.
       2. Campus voting status is ACTIVE (started) - prevents voting if campus voting is stopped.
       3. Every selected club and candidate belongs to the student's registered campus.
-      4. Student has not already voted in any of the selected clubs.
-      5. Single atomic SQLite transaction increments candidate counters and records anonymized participation audit logs.
+      4. Student has not already voted for the same position in any of the selected clubs.
+      5. Single atomic transaction increments candidate counters and records anonymized participation audit logs.
     """
     student = get_student_by_email_or_id(student_identifier)
     if not student:
@@ -49,7 +55,7 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
 
     # Step 1: Pre-validation of all selections
     validated_votes = []
-    seen_clubs = set()
+    seen_club_positions = set()
 
     for item in vote_selections:
         club_id = item.get("club_id")
@@ -58,9 +64,16 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
         if not club_id or not candidate_id:
             raise ValueError("INVALID_PAYLOAD: Each vote must specify both club_id and candidate_id.")
 
-        if club_id in seen_clubs:
-            raise ValueError(f"DUPLICATE_SELECTION: Multiple candidate selections submitted for club '{club_id}'.")
-        seen_clubs.add(club_id)
+        candidate = get_candidate_by_id(candidate_id)
+        if not candidate:
+            raise ValueError(f"CANDIDATE_NOT_FOUND: Candidate '{candidate_id}' does not exist.")
+
+        position = item.get("position") or candidate.get("position", "President")
+
+        selection_key = (club_id, position)
+        if selection_key in seen_club_positions:
+            raise ValueError(f"DUPLICATE_SELECTION: Multiple candidate selections submitted for {position} in club '{club_id}'.")
+        seen_club_positions.add(selection_key)
 
         club = get_club_by_id(club_id)
         if not club:
@@ -73,23 +86,20 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
                 f"but club '{club['name']}' is restricted to '{club['campus']}'."
             )
 
-        candidate = get_candidate_by_id(candidate_id)
-        if not candidate:
-            raise ValueError(f"CANDIDATE_NOT_FOUND: Candidate '{candidate_id}' does not exist.")
-
         if candidate["club_id"] != club_id:
             raise ValueError(f"CANDIDATE_MISMATCH: Candidate '{candidate['student_name']}' does not belong to club '{club['name']}'.")
 
-        # Duplicate Vote check
-        if has_student_voted_in_club(student_enrollment, club_id):
-            raise ValueError(f"DUPLICATE_VOTE: You have already cast a ballot for '{club['name']}'.")
+        # Duplicate Vote check for this specific position in this club
+        if has_student_voted_in_club(student_enrollment, club_id, position=position):
+            raise ValueError(f"DUPLICATE_VOTE: You have already cast a ballot for {position} in '{club['name']}'.")
 
         validated_votes.append({
             "club_id": club_id,
             "club_name": club["name"],
             "candidate_id": candidate_id,
             "candidate_name": candidate["student_name"],
-            "candidate_department": candidate["student_department"]
+            "candidate_department": candidate["student_department"],
+            "position": position
         })
 
     # Step 2: Atomic SQLite Transaction
@@ -102,9 +112,9 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
         for v in validated_votes:
             vote_id = f"VOTE-{int(datetime.now().timestamp() * 1000)}-{uuid.uuid4().hex[:6].upper()}"
             conn.execute("""
-                INSERT INTO votes (id, student_id, club_id, candidate_id, created_at)
-                VALUES (?, ?, ?, ?, ?)
-            """, (vote_id, student_enrollment, v["club_id"], v["candidate_id"], now_iso))
+                INSERT INTO votes (id, student_id, club_id, candidate_id, position, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (vote_id, student_enrollment, v["club_id"], v["candidate_id"], v["position"], now_iso))
 
             conn.execute("""
                 UPDATE candidates
@@ -124,6 +134,7 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
                 "candidate_id": v["candidate_id"],
                 "candidate_name": v["candidate_name"],
                 "candidate_department": v["candidate_department"],
+                "position": v["position"],
                 "timestamp": now_iso
             })
 
@@ -153,7 +164,7 @@ def cast_vote(student_id: str, candidate_id: str) -> Dict[str, Any]:
     
     multi_res = cast_multi_votes(
         student_identifier=student_id,
-        vote_selections=[{"club_id": candidate["club_id"], "candidate_id": candidate_id}]
+        vote_selections=[{"club_id": candidate["club_id"], "candidate_id": candidate_id, "position": candidate.get("position", "President")}]
     )
     return multi_res["ballots"][0]
 
@@ -270,6 +281,7 @@ def get_all_votes_with_details(campus: Optional[str] = None, min_age_seconds: in
                 v.candidate_id,
                 COALESCE(cand_s.name, cand_s2.name, v.candidate_id) AS candidate_name,
                 COALESCE(cand_s.department, '') AS candidate_department,
+                COALESCE(v.position, c.position, 'President') AS position,
                 v.created_at AS voted_at
             FROM votes v
             LEFT JOIN students s ON LOWER(TRIM(v.student_id)) = LOWER(TRIM(s.enrollment_id))
@@ -317,6 +329,7 @@ def get_voters_turnout_records(campus: Optional[str] = None, min_age_seconds: in
                 v.candidate_id,
                 COALESCE(cand_s.name, cand_s2.name, v.candidate_id) AS candidate_name,
                 COALESCE(cand_s.department, '') AS candidate_department,
+                COALESCE(v.position, c.position, 'President') AS position,
                 v.created_at AS voted_at
             FROM votes v
             LEFT JOIN students s ON LOWER(TRIM(v.student_id)) = LOWER(TRIM(s.enrollment_id))

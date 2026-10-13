@@ -105,29 +105,87 @@ export default function ClubsTab({
                   </div>
                 </div>
 
-                {/* Candidate Rosters */}
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '10px' }}>
-                  {club.candidates && club.candidates.length > 0 ? (
-                    club.candidates.map(cand => (
-                      <div key={cand.id} style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{cand.name}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{cand.student_id} • {cand.votes} votes</div>
-                        </div>
-                        <button 
-                          style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '2px' }}
-                          onClick={() => onDeleteCandidate(cand.id, cand.name)}
-                          title="Remove candidate"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    ))
-                  ) : (
-                    <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                      No candidates running yet. Click "+ Add Candidate" above to assign a student.
-                    </span>
-                  )}
+                {/* Candidate Rosters grouped by Position */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '14px', marginTop: '14px' }}>
+                  {/* President Section */}
+                  <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
+                      <span style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        👑 President Candidates ({club.candidates ? club.candidates.filter(c => (c.position || 'President') === 'President').length : 0})
+                      </span>
+                      <button
+                        type="button"
+                        style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
+                        onClick={() => onOpenAddCandidateModal(club.campus, club.id, 'President')}
+                      >
+                        <PlusCircle size={13} /> Add
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {club.candidates && club.candidates.filter(c => (c.position || 'President') === 'President').length > 0 ? (
+                        club.candidates.filter(c => (c.position || 'President') === 'President').map(cand => (
+                          <div key={cand.id} style={{ background: 'var(--bg-surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '6px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                              <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{cand.name}</div>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{cand.student_id} • 🗳️ {cand.votes || 0} votes</div>
+                            </div>
+                            <button
+                              style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '2px' }}
+                              onClick={() => onDeleteCandidate(cand.id, cand.name)}
+                              title="Remove candidate"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ))
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '4px 0' }}>
+                          No President candidates yet.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Vice President Section */}
+                  <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
+                      <span style={{ fontWeight: 800, fontSize: '0.85rem', color: '#0d9488', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        🎖️ Vice President Candidates ({club.candidates ? club.candidates.filter(c => c.position === 'Vice President').length : 0})
+                      </span>
+                      <button
+                        type="button"
+                        style={{ background: 'none', border: 'none', color: '#0d9488', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '3px' }}
+                        onClick={() => onOpenAddCandidateModal(club.campus, club.id, 'Vice President')}
+                      >
+                        <PlusCircle size={13} /> Add
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {club.candidates && club.candidates.filter(c => c.position === 'Vice President').length > 0 ? (
+                        club.candidates.filter(c => c.position === 'Vice President').map(cand => (
+                          <div key={cand.id} style={{ background: 'var(--bg-surface-subtle)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', padding: '6px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <div>
+                              <div style={{ fontWeight: 700, fontSize: '0.86rem' }}>{cand.name}</div>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{cand.student_id} • 🗳️ {cand.votes || 0} votes</div>
+                            </div>
+                            <button
+                              style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer', padding: '2px' }}
+                              onClick={() => onDeleteCandidate(cand.id, cand.name)}
+                              title="Remove candidate"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ))
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontStyle: 'italic', padding: '4px 0' }}>
+                          No Vice President candidates yet.
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
             );

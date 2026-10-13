@@ -29,7 +29,7 @@ export default function FloatingVoteBar({
             {isVotingActive ? (
               <>
                 <Vote size={20} color="var(--primary)" />
-                <span>Ballot Status: <strong>{selectedCount} of {totalVotableClubs}</strong> clubs selected</span>
+                <span>Ballot Status: <strong>{selectedCount} of {totalVotableClubs}</strong> office ballots selected</span>
               </>
             ) : (
               <>

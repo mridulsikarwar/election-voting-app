@@ -790,10 +790,20 @@ export default function SuperadminApp() {
                               flexDirection: 'column',
                               gap: '2px'
                             }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <strong style={{ color: 'var(--primary)', fontSize: '0.88rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                <strong style={{ color: (v.position === 'Vice President') ? '#0d9488' : 'var(--primary)', fontSize: '0.88rem' }}>
                                   {v.candidate_name || v.candidate_id || 'Unknown Candidate'}
                                 </strong>
+                                <span style={{
+                                  fontSize: '0.68rem',
+                                  fontWeight: 700,
+                                  padding: '1px 6px',
+                                  borderRadius: '4px',
+                                  background: (v.position === 'Vice President') ? '#ccfbf1' : 'var(--primary-light)',
+                                  color: (v.position === 'Vice President') ? '#0f766e' : 'var(--primary)'
+                                }}>
+                                  {v.position === 'Vice President' ? '🎖️ VP' : '👑 Pres'}
+                                </span>
                               </div>
                               {v.candidate_department && (
                                 <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>

@@ -31,18 +31,33 @@ export default function VoteReviewModal({
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
-          {Object.entries(selections).map(([clubId, candId]) => {
+          {Object.entries(selections).map(([key, candId]) => {
+            const [clubId, positionPart] = key.includes('__') ? key.split('__') : [key, 'President'];
             const club = ballotClubs.find(c => c.id === clubId);
-            const cand = club?.candidates.find(c => c.id === candId);
+            const cand = club?.candidates?.find(c => c.id === candId);
+            const position = positionPart || cand?.position || 'President';
+            const isVP = position === 'Vice President';
 
             return (
-              <div key={clubId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+              <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{club?.name}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Dept: {cand?.department}</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{club?.name}</div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
+                    <span style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: 'var(--radius-full)',
+                      background: isVP ? '#ccfbf1' : 'var(--primary-light)',
+                      color: isVP ? '#0f766e' : 'var(--primary)'
+                    }}>
+                      {isVP ? '🎖️ Vice President' : '👑 President'}
+                    </span>
+                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Dept: {cand?.department || 'General'}</span>
+                  </div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <span style={{ color: 'var(--primary)', fontWeight: 800, fontSize: '0.95rem' }}>
+                  <span style={{ color: isVP ? '#0d9488' : 'var(--primary)', fontWeight: 800, fontSize: '0.98rem' }}>
                     {cand?.name}
                   </span>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{cand?.student_id}</div>

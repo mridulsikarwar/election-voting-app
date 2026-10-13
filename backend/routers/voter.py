@@ -99,6 +99,7 @@ def get_voter_clubs(campus: Optional[str] = None):
                         "email": c["student_email"],
                         "department": c["student_department"],
                         "campus": c["student_campus"],
+                        "position": c.get("position", "President"),
                         "votes": c["votes_count"]
                     }
                     for c in candidates
@@ -137,7 +138,7 @@ def cast_multi_vote_endpoint(req: CastMultiVoteRequest):
         raise HTTPException(status_code=400, detail="No candidate selections provided.")
 
     try:
-        vote_payload = [{"club_id": v.club_id, "candidate_id": v.candidate_id} for v in req.votes]
+        vote_payload = [{"club_id": v.club_id, "candidate_id": v.candidate_id, "position": v.position} for v in req.votes]
         result = db.cast_multi_votes(
             student_identifier=identifier,
             vote_selections=vote_payload

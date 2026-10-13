@@ -83,4 +83,5 @@ class BulkStudentUploadRequest(BaseModel):
 class AddCandidateRequest(BaseModel):
     student_id: str
     club_id: str
+    position: Optional[str] = "President"
 
