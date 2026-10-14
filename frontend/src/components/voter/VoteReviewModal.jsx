@@ -51,7 +51,7 @@ export default function VoteReviewModal({
                       background: isVP ? '#ccfbf1' : 'var(--primary-light)',
                       color: isVP ? '#0f766e' : 'var(--primary)'
                     }}>
-                      {isVP ? '🎖️ Vice President' : '👑 President'}
+                      {isVP ? 'Vice President' : 'President'}
                     </span>
                     <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Dept: {cand?.department || 'General'}</span>
                   </div>

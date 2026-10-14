@@ -12,7 +12,7 @@ export default function AdminStatsGrid({
     <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
       <div className="stat-card" style={{ borderTop: '3px solid var(--primary)' }}>
         <div className="stat-title" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          👑 President Votes
+          President Votes
         </div>
         <div className="stat-value" style={{ color: 'var(--primary)' }}>{totalPresidentVotes}</div>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -22,7 +22,7 @@ export default function AdminStatsGrid({
 
       <div className="stat-card" style={{ borderTop: '3px solid #0d9488' }}>
         <div className="stat-title" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          🎖️ Vice President Votes
+          Vice President Votes
         </div>
         <div className="stat-value" style={{ color: '#0d9488' }}>{totalVicePresidentVotes}</div>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>

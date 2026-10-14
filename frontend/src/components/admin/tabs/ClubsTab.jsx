@@ -108,10 +108,10 @@ export default function ClubsTab({
 
                     <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                       <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)', background: 'var(--primary-light)', padding: '3px 9px', borderRadius: 'var(--radius-full)', border: '1px solid var(--primary-border)' }}>
-                        👑 {presVotes} Pres Votes
+                        {presVotes} Pres Votes
                       </span>
                       <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0f766e', background: '#ccfbf1', padding: '3px 9px', borderRadius: 'var(--radius-full)', border: '1px solid #99f6e4' }}>
-                        🎖️ {vpVotes} VP Votes
+                        {vpVotes} VP Votes
                       </span>
                       <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', background: '#ffffff', padding: '3px 9px', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-subtle)' }}>
                         🗳️ {club.votes_cast || 0} Total Ballots
@@ -126,7 +126,7 @@ export default function ClubsTab({
                   <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
                       <span style={{ fontWeight: 800, fontSize: '0.85rem', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        👑 President Candidates ({presCands.length})
+                        President Candidates ({presCands.length})
                       </span>
                       <button
                         type="button"
@@ -164,7 +164,7 @@ export default function ClubsTab({
                                   )}
                                 </div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                                  {cand.student_id} • 👑 <strong style={{ color: 'var(--primary)' }}>{cand.votes || 0} Pres votes</strong>
+                                  {cand.student_id} • <strong style={{ color: 'var(--primary)' }}>{cand.votes || 0} Pres votes</strong>
                                 </div>
                               </div>
                             </div>
@@ -198,7 +198,7 @@ export default function ClubsTab({
                   <div style={{ background: '#ffffff', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', padding: '12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', paddingBottom: '6px', borderBottom: '1px solid var(--border-subtle)' }}>
                       <span style={{ fontWeight: 800, fontSize: '0.85rem', color: '#0d9488', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        🎖️ Vice President Candidates ({vpCands.length})
+                        Vice President Candidates ({vpCands.length})
                       </span>
                       <button
                         type="button"
@@ -236,7 +236,7 @@ export default function ClubsTab({
                                   )}
                                 </div>
                                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                                  {cand.student_id} • 🎖️ <strong style={{ color: '#0d9488' }}>{cand.votes || 0} VP votes</strong>
+                                  {cand.student_id} • <strong style={{ color: '#0d9488' }}>{cand.votes || 0} VP votes</strong>
                                 </div>
                               </div>
                             </div>

@@ -58,7 +58,7 @@ export default function CandidateCard({
             alignItems: 'center',
             gap: '3px'
           }}>
-            {isVP ? '🎖️ Vice President' : '👑 President'}
+            {isVP ? 'Vice President' : 'President'}
           </span>
           <div style={{ 
             width: '22px', 

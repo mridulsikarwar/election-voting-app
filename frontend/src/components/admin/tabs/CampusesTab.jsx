@@ -120,10 +120,10 @@ export default function CampusesTab({
                   <td>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
                       <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--primary)' }}>
-                        👑 {campus.president_votes !== undefined ? campus.president_votes : 0} Pres
+                        {campus.president_votes !== undefined ? campus.president_votes : 0} Pres
                       </span>
                       <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#0d9488' }}>
-                        🎖️ {campus.vice_president_votes !== undefined ? campus.vice_president_votes : 0} VP
+                        {campus.vice_president_votes !== undefined ? campus.vice_president_votes : 0} VP
                       </span>
                       <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                         🗳️ {campus.votes_count || 0} Total Ballots

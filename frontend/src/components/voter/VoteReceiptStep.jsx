@@ -60,7 +60,7 @@ export default function VoteReceiptStep({ receiptData, onSignOut }) {
                       background: ballot.position === 'Vice President' ? '#ccfbf1' : 'var(--primary-light)',
                       color: ballot.position === 'Vice President' ? '#0f766e' : 'var(--primary)'
                     }}>
-                      {ballot.position === 'Vice President' ? '🎖️ Vice President' : '👑 President'}
+                      {ballot.position === 'Vice President' ? 'Vice President' : 'President'}
                     </span>
                   </div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>

@@ -14,7 +14,6 @@ export default function CandidateDetailsModal({
 
   const isVP = (candidate.position || '').toLowerCase().includes('vice');
   const officeTitle = isVP ? 'Vice President' : 'President';
-  const officeIcon = isVP ? '🎖️' : '👑';
   const accentColor = isVP ? '#0d9488' : 'var(--primary)';
   const badgeBg = isVP ? '#ccfbf1' : 'var(--primary-light)';
   const badgeColor = isVP ? '#0f766e' : 'var(--primary)';
@@ -85,23 +84,6 @@ export default function CandidateDetailsModal({
             >
               {initials}
             </div>
-            
-            <div style={{
-              position: 'absolute',
-              bottom: '-2px',
-              right: '-2px',
-              fontSize: '1.1rem',
-              background: '#ffffff',
-              borderRadius: '50%',
-              width: '26px',
-              height: '26px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-            }}>
-              {officeIcon}
-            </div>
           </div>
 
           {/* Name & Title */}
@@ -118,7 +100,7 @@ export default function CandidateDetailsModal({
                 alignItems: 'center',
                 gap: '4px'
               }}>
-                {officeIcon} Running for {officeTitle}
+                Running for {officeTitle}
               </span>
               {isSelected && (
                 <span style={{

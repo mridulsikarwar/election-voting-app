@@ -79,7 +79,7 @@ export default function AuditLogsTab({
                       color: log.position === 'Vice President' ? '#0f766e' : 'var(--primary)',
                       border: `1px solid ${log.position === 'Vice President' ? '#99f6e4' : 'var(--primary-border)'}`
                     }}>
-                      {log.position === 'Vice President' ? '🎖️ Vice President' : '👑 President'}
+                      {log.position === 'Vice President' ? 'Vice President' : 'President'}
                     </span>
                   </td>
                   <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{log.voted_at}</td>

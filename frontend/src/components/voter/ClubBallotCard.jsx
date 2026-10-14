@@ -127,7 +127,7 @@ export default function ClubBallotCard({
                 alignItems: 'center',
                 gap: '4px'
               }}>
-                👑 Presidential Race
+                Presidential Race
               </span>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                 ({presCandidates.length} candidate{presCandidates.length === 1 ? '' : 's'})
@@ -190,7 +190,7 @@ export default function ClubBallotCard({
                 alignItems: 'center',
                 gap: '4px'
               }}>
-                🎖️ Vice Presidential Race
+                Vice Presidential Race
               </span>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                 ({vpCandidates.length} candidate{vpCandidates.length === 1 ? '' : 's'})

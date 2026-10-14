@@ -108,7 +108,7 @@ export default function EditCandidateModal({
               }}
               onClick={() => setPosition('President')}
             >
-              👑 President
+              President
             </button>
             <button
               type="button"
@@ -126,7 +126,7 @@ export default function EditCandidateModal({
               }}
               onClick={() => setPosition('Vice President')}
             >
-              🎖️ Vice President
+              Vice President
             </button>
           </div>
         </div>

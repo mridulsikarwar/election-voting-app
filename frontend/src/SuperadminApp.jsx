@@ -802,7 +802,7 @@ export default function SuperadminApp() {
                                   background: (v.position === 'Vice President') ? '#ccfbf1' : 'var(--primary-light)',
                                   color: (v.position === 'Vice President') ? '#0f766e' : 'var(--primary)'
                                 }}>
-                                  {v.position === 'Vice President' ? '🎖️ VP' : '👑 Pres'}
+                                  {v.position === 'Vice President' ? 'VP' : 'Pres'}
                                 </span>
                               </div>
                               {v.candidate_department && (

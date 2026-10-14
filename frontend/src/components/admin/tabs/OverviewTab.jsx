@@ -30,7 +30,7 @@ export default function OverviewTab({
               const vVotes = c.vice_president_votes !== undefined ? c.vice_president_votes : (c.candidates ? c.candidates.filter(x => x.position === 'Vice President').reduce((s, x) => s + (x.votes || 0), 0) : 0);
               return (
                 <option key={c.id} value={c.id}>
-                  {c.name} ({c.campus}) — 👑 {pVotes} Pres / 🎖️ {vVotes} VP
+                  {c.name} ({c.campus}) — {pVotes} Pres / {vVotes} VP
                 </option>
               );
             })}
@@ -56,11 +56,11 @@ export default function OverviewTab({
                   </div>
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.88rem' }}>
-                      👑 {presVotes} President Votes
+                      {presVotes} President Votes
                     </span>
                     <span>•</span>
                     <span style={{ fontWeight: 700, color: '#0d9488', fontSize: '0.88rem' }}>
-                      🎖️ {vpVotes} Vice President Votes
+                      {vpVotes} Vice President Votes
                     </span>
                     <span>•</span>
                     <span style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '0.9rem' }}>
@@ -74,7 +74,7 @@ export default function OverviewTab({
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                       <span style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--primary)', background: 'var(--primary-light)', padding: '3px 10px', borderRadius: 'var(--radius-sm)' }}>
-                        👑 Presidential Race Standings
+                        Presidential Race Standings
                       </span>
                       <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                         ({presCands.length} candidates • {presVotes} total votes)
@@ -154,7 +154,7 @@ export default function OverviewTab({
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                       <span style={{ fontSize: '1rem', fontWeight: 800, color: '#0d9488', background: '#ccfbf1', padding: '3px 10px', borderRadius: 'var(--radius-sm)' }}>
-                        🎖️ Vice Presidential Race Standings
+                        Vice Presidential Race Standings
                       </span>
                       <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                         ({vpCands.length} candidates • {vpVotes} total votes)
