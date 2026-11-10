@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import APIRouter, HTTPException, status, Query, File, UploadFile
+from fastapi import APIRouter, HTTPException, status, Query, File, UploadFile, Depends
 
 from models.admin_models import (
     GoogleAuthRequest,
@@ -12,6 +12,7 @@ from models.admin_models import (
     AddCandidateRequest,
     UpdateCandidateRequest,
 )
+from core.auth import create_session_token, require_admin
 from services.google_auth_service import verify_google_id_token
 from services.cloudinary_service import (
     upload_image_to_cloudinary,
@@ -21,6 +22,7 @@ from services.cloudinary_service import (
 import repositories as db
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
+protected_router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 # ============================================================================
@@ -43,9 +45,15 @@ def admin_google_login(req: GoogleAuthRequest):
             detail=f"Google account '{email}' is not authorized as an Election Administrator. Please submit an Admin Request or sign in with an authorized account."
         )
 
+    token = create_session_token(
+        email=admin["email"],
+        role=admin.get("role", "admin"),
+    )
+
     return {
         "success": True,
         "message": f"Welcome, {admin.get('full_name') or email}!",
+        "token": token,
         "admin": {
             "id": admin["id"],
             "email": admin["email"],
@@ -60,7 +68,7 @@ def admin_google_login(req: GoogleAuthRequest):
 # CAMPUS MANAGEMENT ENDPOINTS
 # ============================================================================
 
-@router.get("/campuses")
+@protected_router.get("/campuses")
 def get_campuses_endpoint(active_only: bool = False):
     """
     List all university campuses with summary counts for students, clubs, and candidate registries.
@@ -76,7 +84,7 @@ def get_campuses_endpoint(active_only: bool = False):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/add-campus")
+@protected_router.post("/add-campus")
 def add_campus_endpoint(req: AddCampusRequest):
     """
     Register a new campus location in the SQLite database.
@@ -105,7 +113,7 @@ def add_campus_endpoint(req: AddCampusRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/update-campus/{campus_id}")
+@protected_router.put("/update-campus/{campus_id}")
 def update_campus_endpoint(campus_id: str, req: UpdateCampusRequest):
     """
     Update campus details, active status, or voting status.
@@ -131,7 +139,7 @@ def update_campus_endpoint(campus_id: str, req: UpdateCampusRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/campuses/{campus_id}/toggle-voting")
+@protected_router.post("/campuses/{campus_id}/toggle-voting")
 def toggle_campus_voting_endpoint(campus_id: str, is_voting_active: Optional[int] = Query(None, description="1 to start voting, 0 to stop voting, or omit to toggle")):
     """
     Start or stop voting independently for a specific campus.
@@ -151,7 +159,7 @@ def toggle_campus_voting_endpoint(campus_id: str, is_voting_active: Optional[int
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/delete-campus/{campus_id}")
+@protected_router.delete("/delete-campus/{campus_id}")
 def delete_campus_endpoint(campus_id: str, force: bool = Query(False, description="Force delete campus and any enrolled students")):
     """
     Delete a campus and cleanly cascade-remove its associated clubs and candidates.
@@ -174,7 +182,7 @@ def delete_campus_endpoint(campus_id: str, force: bool = Query(False, descriptio
 # DASHBOARD OVERVIEW & ANALYTICS
 # ============================================================================
 
-@router.get("/dashboard-data")
+@protected_router.get("/dashboard-data")
 def get_admin_dashboard_data(
     campus: Optional[str] = Query(None, description="Optional campus filter"),
     min_age_seconds: int = Query(0, description="Minimum age in seconds (0 for live updates)")
@@ -279,7 +287,7 @@ def get_admin_dashboard_data(
 # ENTITY MANAGEMENT (CLUBS, CANDIDATES, STUDENTS)
 # ============================================================================
 
-@router.post("/add-club")
+@protected_router.post("/add-club")
 def add_club_endpoint(req: AddClubRequest):
     """
     Create a new election club in SQLite assigned to a specific campus.
@@ -307,7 +315,7 @@ def add_club_endpoint(req: AddClubRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/update-club/{club_id}")
+@protected_router.put("/update-club/{club_id}")
 def update_club_endpoint(club_id: str, req: UpdateClubRequest):
     """
     Update club settings and active status.
@@ -331,7 +339,7 @@ def update_club_endpoint(club_id: str, req: UpdateClubRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/toggle-club/{club_id}")
+@protected_router.put("/toggle-club/{club_id}")
 def toggle_club_endpoint(club_id: str, is_active: Optional[int] = Query(None)):
     """
     Toggle or set club connected / active status for its campus.
@@ -350,7 +358,7 @@ def toggle_club_endpoint(club_id: str, is_active: Optional[int] = Query(None)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/delete-club/{club_id}")
+@protected_router.delete("/delete-club/{club_id}")
 def delete_club_endpoint(club_id: str):
     """
     Delete a specific club and its candidate associations.
@@ -367,7 +375,7 @@ def delete_club_endpoint(club_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/add-student")
+@protected_router.post("/add-student")
 def add_student_endpoint(req: AddStudentRequest):
     """
     Register a new student in the SQLite registry linked to a campus.
@@ -403,7 +411,7 @@ def add_student_endpoint(req: AddStudentRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/bulk-upload-students")
+@protected_router.post("/bulk-upload-students")
 def bulk_upload_students_endpoint(req: BulkStudentUploadRequest):
     """
     Bulk import multiple students directly into SQLite database.
@@ -421,7 +429,7 @@ def bulk_upload_students_endpoint(req: BulkStudentUploadRequest):
     }
 
 
-@router.delete("/student/{enrollment_id}")
+@protected_router.delete("/student/{enrollment_id}")
 def delete_student_endpoint(enrollment_id: str):
     """
     Delete a specific student by enrollment ID.
@@ -435,7 +443,7 @@ def delete_student_endpoint(enrollment_id: str):
     }
 
 
-@router.post("/clear-students")
+@protected_router.post("/clear-students")
 def clear_students_endpoint(campus: Optional[str] = Query(None, description="Optional campus filter")):
     """
     Delete all students (or students of a specific campus).
@@ -449,7 +457,7 @@ def clear_students_endpoint(campus: Optional[str] = Query(None, description="Opt
     }
 
 
-@router.get("/cloudinary-config")
+@protected_router.get("/cloudinary-config")
 def get_cloudinary_status():
     """
     Check if Cloudinary integration is configured with credentials.
@@ -464,7 +472,7 @@ def get_cloudinary_status():
     }
 
 
-@router.post("/upload-candidate-image")
+@protected_router.post("/upload-candidate-image")
 async def upload_candidate_image_endpoint(file: UploadFile = File(...)):
     """
     Upload a candidate photo to Cloudinary (or fallback to local uploads).
@@ -485,7 +493,7 @@ async def upload_candidate_image_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=f"Image upload failed: {str(e)}")
 
 
-@router.post("/add-candidate")
+@protected_router.post("/add-candidate")
 def add_candidate_endpoint(req: AddCandidateRequest):
     """
     Assign a registered student as a candidate for an election club within their campus.
@@ -517,7 +525,7 @@ def add_candidate_endpoint(req: AddCandidateRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/update-candidate/{candidate_id}")
+@protected_router.put("/update-candidate/{candidate_id}")
 def update_candidate_endpoint(candidate_id: str, req: UpdateCandidateRequest):
     """
     Update candidate office position, Cloudinary photo URL, or manifesto statement.
@@ -540,7 +548,7 @@ def update_candidate_endpoint(candidate_id: str, req: UpdateCandidateRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/delete-candidate/{candidate_id}")
+@protected_router.delete("/delete-candidate/{candidate_id}")
 def delete_candidate_endpoint(candidate_id: str):
     """
     Remove a candidate from an election.
@@ -552,4 +560,7 @@ def delete_candidate_endpoint(candidate_id: str):
         "success": True,
         "message": "Candidate removed successfully."
     }
+
+
+router.include_router(protected_router)
 

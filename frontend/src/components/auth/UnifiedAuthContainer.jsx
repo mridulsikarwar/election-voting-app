@@ -134,18 +134,16 @@ export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLog
     setErrorMsg('');
     setSuccessMsg('');
 
-    let tokenToSend = idToken;
-    const parsed = parseGoogleJwt(idToken);
-    if (parsed?.email && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      tokenToSend = `dev:${parsed.email}`;
-    }
-
     try {
-      const data = await voterApi.googleLogin(tokenToSend);
+      const data = await voterApi.googleLogin(idToken);
       if (!data.success) {
         setErrorMsg(data.detail || 'Google student verification failed.');
         setLoading(false);
         return;
+      }
+
+      if (data.token) {
+        sessionStorage.setItem('voterAuthToken', data.token);
       }
 
       setSuccessMsg(`✓ Verified via Google: ${data.student.name} (${data.campus})`);
@@ -172,18 +170,14 @@ export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLog
     setErrorMsg('');
     setSuccessMsg('');
 
-    let tokenToSend = idToken;
     const parsed = parseGoogleJwt(idToken);
     if (parsed?.email) {
       setReqEmail(parsed.email);
       setReqName(parsed.name || parsed.email.split('@')[0].replace('.', ' '));
     }
-    if (parsed?.email && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      tokenToSend = `dev:${parsed.email}`;
-    }
 
     try {
-      const data = await adminApi.googleLogin(tokenToSend);
+      const data = await adminApi.googleLogin(idToken);
       if (!data.success) {
         setErrorMsg(data.detail || 'Google administrator verification failed.');
         setLoading(false);
@@ -191,6 +185,9 @@ export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLog
       }
 
       sessionStorage.setItem('adminToken', JSON.stringify(data.admin));
+      if (data.token) {
+        sessionStorage.setItem('adminAuthToken', data.token);
+      }
       setSuccessMsg(`✓ Verified Officer: ${data.admin.full_name || data.admin.email}`);
       setTimeout(() => {
         if (onAdminLoginSuccess) {

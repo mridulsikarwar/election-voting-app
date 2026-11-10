@@ -1,7 +1,7 @@
 import time
 import threading
 from typing import Optional
-from fastapi import APIRouter, HTTPException, status, Query
+from fastapi import APIRouter, HTTPException, status, Query, Depends
 
 from models.voter_models import (
     GoogleAuthRequest,
@@ -10,6 +10,7 @@ from models.voter_models import (
     CastVoteRequest,
 )
 import repositories as db
+from core.auth import create_session_token, require_voter
 from services.google_auth_service import verify_google_id_token
 from services.ballot_service import build_student_ballot_payload
 
@@ -44,35 +45,55 @@ def google_login_endpoint(req: GoogleAuthRequest):
             detail=f"Access Denied: The Google account '{verified_email}' is not registered in the student database. Only pre-registered students authorized by the election administrator can vote."
         )
 
-    return build_student_ballot_payload(student, extra_profile=token_payload)
+    payload = build_student_ballot_payload(student, extra_profile=token_payload)
+    payload["token"] = create_session_token(
+        email=verified_email,
+        role="voter",
+        student_id=student["enrollment_id"],
+    )
+    return payload
+
+
+def _resolve_authenticated_student_id(voter_claims: dict, req_email: Optional[str] = None, req_student_id: Optional[str] = None, req_identifier: Optional[str] = None) -> str:
+    claim_email = (voter_claims.get("sub") or "").strip().lower()
+    claim_sid = (voter_claims.get("student_id") or "").strip()
+    if req_email and req_email.strip().lower() != claim_email:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Session identity mismatch.")
+    if req_student_id and req_student_id.strip().lower() != claim_sid.lower():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Session student ID mismatch.")
+    if req_identifier:
+        ident = req_identifier.strip().lower()
+        if ident not in (claim_email, claim_sid.lower()):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Session identity mismatch.")
+    return claim_sid
 
 
 @router.post("/check-eligibility")
-def check_eligibility(req: EligibilityCheckRequest):
+def check_eligibility(req: EligibilityCheckRequest, voter_claims: dict = Depends(require_voter)):
     """
-    Check student eligibility and return full campus-restricted ballot and voting history in one step.
-    STRICT ACCESS: Rejects any student not pre-registered in SQLite.
+    Return full campus-restricted ballot and voting history for the authenticated student.
     """
-    identifier = (req.email or req.student_id or "").strip()
-    if not identifier:
-        raise HTTPException(status_code=400, detail="College email or Student ID is required for verification.")
-
-    student = db.get_student_by_email_or_id(identifier)
+    student_id = _resolve_authenticated_student_id(voter_claims, req_email=req.email, req_student_id=req.student_id)
+    student = db.get_student_by_email_or_id(student_id)
     if not student:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Access Denied: '{identifier}' is not registered in the student database. Please contact your campus election officer to get registered."
+            detail="Access Denied: Student record not found.",
         )
 
     return build_student_ballot_payload(student)
 
 
 @router.get("/campus-ballot")
-def get_campus_ballot(identifier: str = Query(..., description="Student Email or Enrollment ID")):
+def get_campus_ballot(
+    identifier: Optional[str] = Query(None, description="Student Email or Enrollment ID"),
+    voter_claims: dict = Depends(require_voter),
+):
     """
-    Fetch seamless campus-specific ballot for a verified student.
+    Fetch seamless campus-specific ballot for the authenticated student.
     """
-    student = db.get_student_by_email_or_id(identifier)
+    student_id = _resolve_authenticated_student_id(voter_claims, req_identifier=identifier)
+    student = db.get_student_by_email_or_id(student_id)
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
     return build_student_ballot_payload(student)
@@ -147,15 +168,13 @@ def get_voter_clubs(campus: Optional[str] = None):
 # ============================================================================
 
 @router.post("/cast-multi-vote")
-def cast_multi_vote_endpoint(req: CastMultiVoteRequest):
+def cast_multi_vote_endpoint(req: CastMultiVoteRequest, voter_claims: dict = Depends(require_voter)):
     """
-    Seamless multi-club voting endpoint:
-    Allows students to submit all their club candidate choices in one single atomic transaction.
+    Seamless multi-club voting endpoint (requires authenticated voter session token):
+    Allows the authenticated student to submit all their club candidate choices in one single atomic transaction.
     Enforces strict campus boundary and duplicate vote prevention.
     """
-    identifier = (req.email or req.student_id or "").strip()
-    if not identifier:
-        raise HTTPException(status_code=400, detail="Student email or ID is required.")
+    identifier = _resolve_authenticated_student_id(voter_claims, req_email=req.email, req_student_id=req.student_id)
     
     if not req.votes or len(req.votes) == 0:
         raise HTTPException(status_code=400, detail="No candidate selections provided.")
@@ -187,12 +206,12 @@ def cast_multi_vote_endpoint(req: CastMultiVoteRequest):
 
 
 @router.post("/cast-vote")
-def cast_vote_endpoint(req: CastVoteRequest):
+def cast_vote_endpoint(req: CastVoteRequest, voter_claims: dict = Depends(require_voter)):
     """
-    Cast a single club vote (delegates to multi-vote validation internally).
+    Cast a single club vote (requires authenticated voter session token).
     """
-    identifier = (req.email or req.student_id or "").strip()
-    if not req.club_id or not identifier or not req.candidate_id:
+    identifier = _resolve_authenticated_student_id(voter_claims, req_email=req.email, req_student_id=req.student_id)
+    if not req.club_id or not req.candidate_id:
         raise HTTPException(
             status_code=400,
             detail="club_id, Gmail / student_id, and candidate_id are required to cast a vote."

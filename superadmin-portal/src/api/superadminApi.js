@@ -1,6 +1,12 @@
 import { apiClient } from './client';
 
 export const superadminApi = {
+  googleLogin: (idToken) =>
+    apiClient('/api/superadmin/google-login', {
+      method: 'POST',
+      body: { id_token: idToken }
+    }),
+
   // Admin accounts CRUD
   getAdmins: () => apiClient('/api/superadmin/admins'),
 

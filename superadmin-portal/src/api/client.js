@@ -1,6 +1,14 @@
 const RAW_API_URL = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '';
 const API_BASE_URL = RAW_API_URL.replace(/\/$/, '');
 
+function getSuperadminToken() {
+  try {
+    return sessionStorage.getItem('superadminAuthToken') || '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Standard HTTP Client wrapper for API communication
  */
@@ -9,12 +17,15 @@ export async function apiClient(url, options = {}) {
     ? url
     : `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
 
+  const authToken = getSuperadminToken();
+  const isFormData = options.body instanceof FormData;
   const config = {
+    ...options,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       ...options.headers,
     },
-    ...options,
   };
 
   if (config.body && typeof config.body === 'object' && !(config.body instanceof FormData)) {

@@ -9,11 +9,13 @@ export default function App() {
   const [adminUser, setAdminUser] = useState(() => {
     try {
       const raw = sessionStorage.getItem('adminToken');
-      if (!raw || raw === 'undefined' || raw === 'null') return null;
+      const authToken = sessionStorage.getItem('adminAuthToken');
+      if (!raw || raw === 'undefined' || raw === 'null' || !authToken) return null;
       const parsed = JSON.parse(raw);
       return (parsed && typeof parsed === 'object') ? parsed : null;
     } catch {
       sessionStorage.removeItem('adminToken');
+      sessionStorage.removeItem('adminAuthToken');
       return null;
     }
   });
@@ -21,11 +23,13 @@ export default function App() {
   const [studentData, setStudentData] = useState(() => {
     try {
       const raw = sessionStorage.getItem('studentData');
-      if (!raw || raw === 'undefined' || raw === 'null') return null;
+      const authToken = sessionStorage.getItem('voterAuthToken');
+      if (!raw || raw === 'undefined' || raw === 'null' || !authToken) return null;
       const parsed = JSON.parse(raw);
       return (parsed && typeof parsed === 'object') ? parsed : null;
     } catch {
       sessionStorage.removeItem('studentData');
+      sessionStorage.removeItem('voterAuthToken');
       return null;
     }
   });
@@ -33,19 +37,23 @@ export default function App() {
   const [authMode, setAuthMode] = useState(() => {
     try {
       const adminRaw = sessionStorage.getItem('adminToken');
-      if (adminRaw && adminRaw !== 'undefined' && adminRaw !== 'null') {
+      const adminAuth = sessionStorage.getItem('adminAuthToken');
+      if (adminRaw && adminRaw !== 'undefined' && adminRaw !== 'null' && adminAuth) {
         const parsed = JSON.parse(adminRaw);
         if (parsed && typeof parsed === 'object') return 'teacher';
       }
       const studentRaw = sessionStorage.getItem('studentData');
-      if (studentRaw && studentRaw !== 'undefined' && studentRaw !== 'null') {
+      const voterAuth = sessionStorage.getItem('voterAuthToken');
+      if (studentRaw && studentRaw !== 'undefined' && studentRaw !== 'null' && voterAuth) {
         const parsed = JSON.parse(studentRaw);
         if (parsed && typeof parsed === 'object') return 'student';
       }
       return 'unauthenticated';
     } catch {
       sessionStorage.removeItem('adminToken');
+      sessionStorage.removeItem('adminAuthToken');
       sessionStorage.removeItem('studentData');
+      sessionStorage.removeItem('voterAuthToken');
       return 'unauthenticated';
     }
   });
@@ -67,7 +75,9 @@ export default function App() {
   // Sign out / return to unified auth container
   const handleSignOut = () => {
     sessionStorage.removeItem('adminToken');
+    sessionStorage.removeItem('adminAuthToken');
     sessionStorage.removeItem('studentData');
+    sessionStorage.removeItem('voterAuthToken');
     setStudentData(null);
     setAdminUser(null);
     setAuthMode('unauthenticated');

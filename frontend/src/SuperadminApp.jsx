@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Shield, 
   UserPlus, 
@@ -21,15 +21,31 @@ import {
   Sliders,
   RotateCcw,
   UserX,
-  Vote
+  Vote,
+  LogOut
 } from 'lucide-react';
 import { superadminApi } from './api/superadminApi';
 import AlertBanner from './components/common/AlertBanner';
 import { formatTimestamp } from './utils/dateFormatter';
 
-const DEFAULT_CLIENT_ID = '374708726653-rl5217itnoic8sdm0ql2952ggqpn7qtv.apps.googleusercontent.com';
+const DEFAULT_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
 export default function SuperadminApp() {
+  const [superadminUser, setSuperadminUser] = useState(() => {
+    try {
+      const raw = sessionStorage.getItem('superadminUser');
+      const token = sessionStorage.getItem('superadminAuthToken');
+      if (!raw || raw === 'undefined' || raw === 'null' || !token) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object') ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const googleBtnRef = useRef(null);
+
   const [activeTab, setActiveTab] = useState('admins'); // 'admins' | 'requests' | 'voters' | 'settings'
   const [admins, setAdmins] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -95,8 +111,80 @@ export default function SuperadminApp() {
     } catch {}
   };
 
+  const handleSuperadminSignOut = () => {
+    try {
+      sessionStorage.removeItem('superadminUser');
+      sessionStorage.removeItem('superadminAuthToken');
+    } catch {}
+    setSuperadminUser(null);
+    setAdmins([]);
+    setRequests([]);
+    setVoterTurnouts([]);
+    setCandidates([]);
+    if (window.google?.accounts?.id) {
+      window.google.accounts.id.disableAutoSelect();
+    }
+  };
+
+  const handleGoogleLogin = async (credential) => {
+    setLoginLoading(true);
+    setLoginError('');
+    try {
+      const data = await superadminApi.googleLogin(credential);
+      if (!data.success || !data.token) {
+        setLoginError(data.detail || 'Superadmin verification failed.');
+        return;
+      }
+      sessionStorage.setItem('superadminAuthToken', data.token);
+      sessionStorage.setItem('superadminUser', JSON.stringify(data.superadmin));
+      setSuperadminUser(data.superadmin);
+    } catch (err) {
+      setLoginError(err.message || 'Access denied: Superadmin Google account required.');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  // Initialize Google Sign-In button when unauthenticated
+  useEffect(() => {
+    if (superadminUser) return;
+    let attempts = 0;
+    const renderBtn = () => {
+      attempts++;
+      if (window.google?.accounts?.id && googleBtnRef.current && googleClientId) {
+        try {
+          window.google.accounts.id.initialize({
+            client_id: googleClientId,
+            callback: (res) => {
+              if (res?.credential) handleGoogleLogin(res.credential);
+              else setLoginError('Google Sign-In was cancelled.');
+            },
+            auto_select: false,
+            cancel_on_tap_outside: true,
+          });
+          googleBtnRef.current.innerHTML = '';
+          window.google.accounts.id.renderButton(googleBtnRef.current, {
+            theme: 'filled_blue',
+            size: 'large',
+            shape: 'rectangular',
+            text: 'signin_with',
+            width: 260,
+          });
+          return true;
+        } catch {}
+      }
+      return false;
+    };
+    renderBtn();
+    const interval = setInterval(() => {
+      if (renderBtn() || attempts >= 20) clearInterval(interval);
+    }, 350);
+    return () => clearInterval(interval);
+  }, [superadminUser, googleClientId]);
+
   // Fetch all admins, request tickets, voter turnouts, and candidates
   const loadData = async () => {
+    if (!superadminUser) return;
     setLoading(true);
     try {
       const [adminsRes, requestsRes, turnoutsRes, candidatesRes] = await Promise.all([
@@ -119,17 +207,27 @@ export default function SuperadminApp() {
         setCandidates(candidatesRes.candidates || []);
       }
     } catch (err) {
-      console.error('Error fetching superadmin data:', err);
+      if (err.status === 401 || err.status === 403) {
+        handleSuperadminSignOut();
+        setLoginError(err.message || 'Session expired. Please sign in with Google again.');
+      } else {
+        console.error('Error fetching superadmin data:', err);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    if (!superadminUser) return;
     loadData();
-    const interval = setInterval(loadData, 5000);
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        loadData();
+      }
+    }, 12000);
     return () => clearInterval(interval);
-  }, []);
+  }, [superadminUser]);
 
   // Add Admin Handler
   const handleAddAdmin = async (e) => {
@@ -348,16 +446,40 @@ export default function SuperadminApp() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <button 
-              type="button" 
-              className="btn btn-secondary"
-              onClick={loadData}
-              disabled={loading}
-              style={{ fontSize: '0.8rem', padding: '5px 10px' }}
-              title="Refresh database records"
-            >
-              <RefreshCw size={13} className={loading ? 'pulse-dot' : ''} /> Refresh
-            </button>
+            {superadminUser && (
+              <>
+                <span style={{
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  background: 'var(--primary-light)',
+                  color: 'var(--primary)',
+                  padding: '5px 10px',
+                  borderRadius: 'var(--radius-full)',
+                  border: '1px solid var(--primary-border)'
+                }}>
+                  {superadminUser.full_name || superadminUser.email}
+                </span>
+                <button 
+                  type="button" 
+                  className="btn btn-secondary"
+                  onClick={loadData}
+                  disabled={loading}
+                  style={{ fontSize: '0.8rem', padding: '5px 10px' }}
+                  title="Refresh database records"
+                >
+                  <RefreshCw size={13} className={loading ? 'pulse-dot' : ''} /> Refresh
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={handleSuperadminSignOut}
+                  style={{ fontSize: '0.8rem', padding: '5px 10px' }}
+                  title="Sign out of Superadmin Portal"
+                >
+                  <LogOut size={13} /> Sign Out
+                </button>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -365,6 +487,42 @@ export default function SuperadminApp() {
       {/* MAIN SCROLLABLE CONTENT AREA */}
       <main className="app-main-content">
         <div className="app-content-inner">
+          {!superadminUser ? (
+            <div className="clean-card" style={{ maxWidth: '420px', margin: '3rem auto', padding: '2rem', textAlign: 'center' }}>
+              <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--primary-light)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
+                <Lock size={24} />
+              </div>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.4rem' }}>Superadmin Authentication</h2>
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
+                Sign in with an authorized <strong>Superadmin</strong> Google account to manage admins, view turnouts, and reset ballots.
+              </p>
+              {loginError && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#b91c1c', padding: '0.65rem 0.85rem', borderRadius: 'var(--radius-sm)', fontSize: '0.82rem', fontWeight: 600, marginBottom: '1rem' }}>
+                  {loginError}
+                </div>
+              )}
+              <div ref={googleBtnRef} style={{ minHeight: '42px', display: 'flex', justifyContent: 'center', marginBottom: '0.75rem' }} />
+              {!googleClientId && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    const entered = window.prompt('Enter your Google OAuth Client ID (VITE_GOOGLE_CLIENT_ID):', '');
+                    if (entered && entered.trim()) {
+                      localStorage.setItem('google_client_id', entered.trim());
+                      setGoogleClientId(entered.trim());
+                      setLoginError('');
+                    }
+                  }}
+                  style={{ fontSize: '0.8rem', marginBottom: '0.5rem' }}
+                >
+                  Configure Google Client ID
+                </button>
+              )}
+              {loginLoading && <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Verifying Google credentials...</div>}
+            </div>
+          ) : (
+            <>
           <AlertBanner alert={alert} />
 
           {/* Top Quick Stats Grid */}
@@ -1118,6 +1276,8 @@ export default function SuperadminApp() {
             </div>
           )}
 
+            </>
+          )}
         </div>
       </main>
 

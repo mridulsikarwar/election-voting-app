@@ -191,18 +191,16 @@ export default function VoterPortal({
     setErrorMsg('');
     setSuccessMsg('');
 
-    let tokenToSend = idToken;
-    const parsed = parseGoogleJwt(idToken);
-    if (parsed?.email && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      tokenToSend = `dev:${parsed.email}`;
-    }
-
     try {
-      const data = await voterApi.googleLogin(tokenToSend);
+      const data = await voterApi.googleLogin(idToken);
       if (!data.success) {
         setErrorMsg(data.detail || 'Google account verification failed.');
         setLoading(false);
         return;
+      }
+
+      if (data.token) {
+        sessionStorage.setItem('voterAuthToken', data.token);
       }
 
       setStudentProfile(data.student);
@@ -322,6 +320,9 @@ export default function VoterPortal({
 
   // Sign out / Reset flow
   const handleSignOut = () => {
+    try {
+      sessionStorage.removeItem('voterAuthToken');
+    } catch {}
     setStudentProfile(null);
     setBallotClubs([]);
     setSelections({});

@@ -10,8 +10,7 @@ export const voterApi = {
     apiClient('/api/voter/google-login', {
       method: 'POST',
       body: {
-        id_token: idToken,
-        auto_register: true
+        id_token: idToken
       }
     }),
 

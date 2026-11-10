@@ -32,7 +32,8 @@ export default function AdminPortal({
     if (initialAdminUser) return initialAdminUser;
     try {
       const raw = sessionStorage.getItem('adminToken');
-      if (!raw || raw === 'undefined' || raw === 'null') return null;
+      const authToken = sessionStorage.getItem('adminAuthToken');
+      if (!raw || raw === 'undefined' || raw === 'null' || !authToken) return null;
       const parsed = JSON.parse(raw);
       return (parsed && typeof parsed === 'object') ? parsed : null;
     } catch {
@@ -102,7 +103,12 @@ export default function AdminPortal({
         }
       }
     } catch (err) {
-      console.error('Error fetching admin dashboard data:', err);
+      if (err.status === 401 || err.status === 403) {
+        handleLogout();
+        setLoginError(err.message || 'Session expired. Please sign in with Google again.');
+      } else {
+        console.error('Error fetching admin dashboard data:', err);
+      }
     }
   };
 
@@ -154,6 +160,9 @@ export default function AdminPortal({
       }
 
       sessionStorage.setItem('adminToken', JSON.stringify(data.admin));
+      if (data.token) {
+        sessionStorage.setItem('adminAuthToken', data.token);
+      }
       setAdminUser(data.admin);
       setIsAdminLoggedIn(true);
     } catch (err) {
@@ -166,6 +175,7 @@ export default function AdminPortal({
   // Logout handler
   const handleLogout = () => {
     sessionStorage.removeItem('adminToken');
+    sessionStorage.removeItem('adminAuthToken');
     setAdminUser(null);
     setIsAdminLoggedIn(false);
     if (onParentLogout) {

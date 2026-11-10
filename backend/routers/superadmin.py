@@ -1,13 +1,47 @@
 from typing import Optional
-from fastapi import APIRouter, HTTPException, status, Query
+from fastapi import APIRouter, HTTPException, status, Query, Depends
 from models.admin_models import (
+    GoogleAuthRequest,
     AddAdminAccountRequest,
     UpdateAdminAccountRequest,
     CreateAdminRequestTicket
 )
+from core.auth import create_session_token, require_superadmin
+from services.google_auth_service import verify_google_id_token
 import repositories as db
 
 router = APIRouter(prefix="/api/superadmin", tags=["Superadmin"])
+protected_router = APIRouter(dependencies=[Depends(require_superadmin)])
+
+
+@router.post("/google-login")
+def superadmin_google_login(req: GoogleAuthRequest):
+    """
+    Authenticate Superadmin via verified Google OAuth ID Token.
+    Strictly requires an active admin account with role='superadmin'.
+    """
+    token_data = verify_google_id_token(req.id_token)
+    email = (token_data.get("email") or "").strip().lower()
+
+    admin = db.get_admin_by_email(email)
+    if not admin or (admin.get("role") or "").strip().lower() != "superadmin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Access Denied: Google account '{email}' is not authorized as a Superadmin.",
+        )
+
+    token = create_session_token(email=admin["email"], role="superadmin")
+    return {
+        "success": True,
+        "message": f"Welcome, Superadmin {admin.get('full_name') or email}!",
+        "token": token,
+        "superadmin": {
+            "id": admin["id"],
+            "email": admin["email"],
+            "full_name": admin.get("full_name") or email.split("@")[0].title(),
+            "role": "superadmin",
+        },
+    }
 
 
 # ============================================================================
@@ -40,7 +74,7 @@ def submit_admin_request(req: CreateAdminRequestTicket):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/requests")
+@protected_router.get("/requests")
 def list_admin_requests(status: Optional[str] = Query(None, description="Optional status filter ('pending', 'approved', 'rejected')")):
     """
     List all admin access request tickets for review.
@@ -56,7 +90,7 @@ def list_admin_requests(status: Optional[str] = Query(None, description="Optiona
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/requests/{ticket_id}/approve")
+@protected_router.post("/requests/{ticket_id}/approve")
 def approve_request(ticket_id: str):
     """
     Approve an access request: grants admin role and records approval.
@@ -74,7 +108,7 @@ def approve_request(ticket_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/requests/{ticket_id}/reject")
+@protected_router.post("/requests/{ticket_id}/reject")
 def reject_request(ticket_id: str):
     """
     Reject an access request ticket.
@@ -92,7 +126,7 @@ def reject_request(ticket_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/requests/{ticket_id}")
+@protected_router.delete("/requests/{ticket_id}")
 def delete_request(ticket_id: str):
     """
     Delete an admin request ticket.
@@ -113,7 +147,7 @@ def delete_request(ticket_id: str):
 # ADMIN ACCOUNTS CRUD ENDPOINTS
 # ============================================================================
 
-@router.get("/admins")
+@protected_router.get("/admins")
 def list_admins():
     """
     List all authorized administrator Google accounts in SQLite.
@@ -129,7 +163,7 @@ def list_admins():
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/admins")
+@protected_router.post("/admins")
 def add_admin_account(req: AddAdminAccountRequest):
     """
     Register a new administrator Google email address directly.
@@ -152,7 +186,7 @@ def add_admin_account(req: AddAdminAccountRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/admins/{admin_id}")
+@protected_router.put("/admins/{admin_id}")
 def update_admin_account(admin_id: str, req: UpdateAdminAccountRequest):
     """
     Update administrator details or active status.
@@ -176,7 +210,7 @@ def update_admin_account(admin_id: str, req: UpdateAdminAccountRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.delete("/admins/{admin_id}")
+@protected_router.delete("/admins/{admin_id}")
 def delete_admin_account(admin_id: str):
     """
     Remove an administrator account.
@@ -197,7 +231,7 @@ def delete_admin_account(admin_id: str):
 # VOTER VOTE MANAGEMENT & RESET ENDPOINTS (REFLECTED IN CANDIDATE VOTE BANK)
 # ============================================================================
 
-@router.get("/voter-turnouts")
+@protected_router.get("/voter-turnouts")
 def list_voter_turnouts(campus: Optional[str] = Query(None, description="Optional campus filter")):
     """
     List anonymized voter participation records (never exposes which candidate a voter chose).
@@ -213,7 +247,7 @@ def list_voter_turnouts(campus: Optional[str] = Query(None, description="Optiona
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/voters/{student_id}/reset-votes")
+@protected_router.post("/voters/{student_id}/reset-votes")
 def reset_voter_votes_endpoint(
     student_id: str,
     club_id: Optional[str] = Query(None, description="Optional club ID filter")
@@ -233,7 +267,7 @@ def reset_voter_votes_endpoint(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/votes/{vote_id}/reset")
+@protected_router.post("/votes/{vote_id}/reset")
 def reset_single_vote_endpoint(vote_id: str):
     """
     Reset a specific voter participation record by receipt ID so the voter can re-vote.
@@ -249,7 +283,7 @@ def reset_single_vote_endpoint(vote_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/reset-election")
+@protected_router.post("/reset-election")
 def reset_election_endpoint(campus: Optional[str] = Query(None, description="Optional campus name to scope the reset")):
     """
     Reset all voter participation records and set all candidate vote counts back to 0
@@ -265,7 +299,7 @@ def reset_election_endpoint(campus: Optional[str] = Query(None, description="Opt
 # CANDIDATE LISTING & CAMPUS VOTING ENDPOINTS
 # ============================================================================
 
-@router.get("/candidates")
+@protected_router.get("/candidates")
 def list_candidates(campus: Optional[str] = Query(None, description="Optional campus filter")):
     """
     List all election candidates across clubs with their live vote counts (with 15s delay).
@@ -281,7 +315,7 @@ def list_candidates(campus: Optional[str] = Query(None, description="Optional ca
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/campuses")
+@protected_router.get("/campuses")
 def list_campuses_superadmin(active_only: bool = False):
     """
     List all university campuses with voting statuses.
@@ -297,7 +331,7 @@ def list_campuses_superadmin(active_only: bool = False):
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/campuses/{campus_id}/toggle-voting")
+@protected_router.post("/campuses/{campus_id}/toggle-voting")
 def toggle_campus_voting_superadmin(campus_id: str, is_voting_active: Optional[int] = Query(None, description="1 to start voting, 0 to stop voting, or omit to toggle")):
     """
     Start or stop voting independently for a specific campus from Superadmin console.
@@ -315,3 +349,6 @@ def toggle_campus_voting_superadmin(campus_id: str, is_voting_active: Optional[i
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+router.include_router(protected_router)
