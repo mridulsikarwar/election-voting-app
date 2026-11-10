@@ -263,6 +263,17 @@ def init_db():
         # Seed default data on fresh deployments (e.g. Render / Cloud)
         seed_initial_data(conn)
 
+        # Upgrade primary operator account to superadmin if still at default 'admin' role
+        try:
+            cursor.execute("""
+                UPDATE admins
+                SET role = 'superadmin', is_active = 1
+                WHERE LOWER(email) = 'mridul.sikarwar.sot25@pwioi.com'
+                  AND LOWER(COALESCE(role, 'admin')) = 'admin';
+            """)
+        except Exception:
+            pass
+
         conn.commit()
 
 
