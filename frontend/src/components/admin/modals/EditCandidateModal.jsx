@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Modal from '../../common/Modal';
-import { adminApi } from '../../../api/adminApi';
-import { Upload, Image as ImageIcon, CheckCircle2, UserCheck } from 'lucide-react';
+import { Image as ImageIcon, UserCheck } from 'lucide-react';
 
 export default function EditCandidateModal({
   isOpen,
@@ -12,44 +11,14 @@ export default function EditCandidateModal({
   const [position, setPosition] = useState('President');
   const [imageUrl, setImageUrl] = useState('');
   const [manifesto, setManifesto] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadMessage, setUploadMessage] = useState('');
-  const [uploadError, setUploadError] = useState('');
-  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (isOpen && candidate) {
       setPosition(candidate.position || 'President');
       setImageUrl(candidate.image_url || '');
       setManifesto(candidate.manifesto || '');
-      setUploadMessage('');
-      setUploadError('');
     }
   }, [isOpen, candidate]);
-
-  const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsUploading(true);
-    setUploadMessage('');
-    setUploadError('');
-
-    try {
-      const res = await adminApi.uploadCandidateImage(file);
-      if (res.success && res.url) {
-        setImageUrl(res.url);
-        const sourceLabel = res.source === 'cloudinary' ? 'Cloudinary CDN' : 'Server Storage';
-        setUploadMessage(`✓ Photo uploaded successfully via ${sourceLabel}!`);
-      } else {
-        setUploadError(res.detail || 'Failed to upload photo.');
-      }
-    } catch (err) {
-      setUploadError(err.message || 'Error uploading candidate image.');
-    } finally {
-      setIsUploading(false);
-    }
-  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -131,14 +100,14 @@ export default function EditCandidateModal({
           </div>
         </div>
 
-        {/* 2. PHOTO UPLOAD / CLOUDINARY */}
+        {/* 2. CANDIDATE PHOTO URL */}
         <div className="form-group" style={{ background: 'var(--bg-surface-subtle)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-medium)' }}>
           <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span>📸 Candidate Photo (Cloudinary / Upload)</span>
+            <span>📸 Candidate Photo URL</span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Shown to voters on ballots</span>
           </label>
 
-          <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', marginTop: '8px' }}>
+          <div style={{ display: 'flex', gap: '16px', alignItems: 'center', marginTop: '8px' }}>
             {/* Preview Box */}
             <div style={{
               width: '74px',
@@ -166,56 +135,25 @@ export default function EditCandidateModal({
               )}
             </div>
 
-            {/* Upload & URL Controls */}
+            {/* URL Controls */}
             <div style={{ flex: 1 }}>
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  accept="image/*"
-                  style={{ display: 'none' }}
-                  onChange={handleFileUpload}
-                />
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ fontSize: '0.82rem', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isUploading}
-                >
-                  <Upload size={14} />
-                  {isUploading ? 'Uploading to Cloudinary...' : 'Upload New Photo'}
-                </button>
-                {imageUrl && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    style={{ fontSize: '0.78rem', padding: '4px 8px', color: 'var(--danger)' }}
-                    onClick={() => { setImageUrl(''); setUploadMessage(''); setUploadError(''); }}
-                  >
-                    Clear Photo
-                  </button>
-                )}
-              </div>
-
               <input
                 type="url"
                 className="form-control"
                 style={{ fontSize: '0.82rem', padding: '6px 10px' }}
-                placeholder="Or paste direct image URL (Cloudinary, Unsplash, etc.)"
+                placeholder="Paste direct image URL (Cloudinary, Unsplash, etc.)"
                 value={imageUrl}
                 onChange={(e) => setImageUrl(e.target.value)}
               />
-
-              {uploadMessage && (
-                <div style={{ fontSize: '0.75rem', color: '#059669', marginTop: '4px', fontWeight: 600 }}>
-                  {uploadMessage}
-                </div>
-              )}
-              {uploadError && (
-                <div style={{ fontSize: '0.75rem', color: 'var(--danger)', marginTop: '4px' }}>
-                  {uploadError}
-                </div>
+              {imageUrl && (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ fontSize: '0.78rem', padding: '4px 8px', color: 'var(--danger)', marginTop: '6px' }}
+                  onClick={() => setImageUrl('')}
+                >
+                  Clear Photo
+                </button>
               )}
             </div>
           </div>
@@ -241,8 +179,8 @@ export default function EditCandidateModal({
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary" disabled={isUploading}>
-            {isUploading ? 'Uploading...' : 'Save Changes'}
+          <button type="submit" className="btn btn-primary">
+            Save Changes
           </button>
         </div>
       </form>
