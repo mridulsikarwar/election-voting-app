@@ -9,7 +9,11 @@
       "destination": "/superadmin.html"
     },
     {
-      "source": "/((?!api|assets|favicon|vite|superadmin|superadmin\\.html).*)",
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/((?!api|assets|favicon|vite|superadmin|superadmin\\.html|privacy|privacy\\.html).*)",
       "destination": "/index.html"
     }
   ]
