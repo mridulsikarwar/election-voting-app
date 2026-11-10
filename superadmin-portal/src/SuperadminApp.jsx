@@ -55,6 +55,10 @@ export default function SuperadminApp() {
   const [voterToReset, setVoterToReset] = useState(null);
   const [resettingVote, setResettingVote] = useState(false);
 
+  // Full Election / Candidate Count Reset Modal State
+  const [showResetElectionModal, setShowResetElectionModal] = useState(false);
+  const [resettingElection, setResettingElection] = useState(false);
+
   // Google OAuth Settings State
   const [googleClientId, setGoogleClientId] = useState(() => {
     try {
@@ -259,6 +263,25 @@ export default function SuperadminApp() {
       triggerAlert('error', err.message || 'Error resetting voter vote.');
     } finally {
       setResettingVote(false);
+    }
+  };
+
+  const handleConfirmResetElection = async () => {
+    setResettingElection(true);
+    try {
+      const targetCampus = voterCampusFilter !== 'all' ? voterCampusFilter : '';
+      const data = await superadminApi.resetElection(targetCampus);
+      if (data.success) {
+        triggerAlert('success', `✓ ${data.message}`);
+        setShowResetElectionModal(false);
+        loadData();
+      } else {
+        triggerAlert('error', data.detail || data.message || 'Failed to reset election.');
+      }
+    } catch (err) {
+      triggerAlert('error', err.message || 'Error resetting election.');
+    } finally {
+      setResettingElection(false);
     }
   };
 
@@ -699,6 +722,22 @@ export default function SuperadminApp() {
                       style={{ paddingLeft: '28px', fontSize: '0.8rem' }}
                     />
                   </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setShowResetElectionModal(true)}
+                    style={{
+                      fontSize: '0.78rem',
+                      padding: '5px 10px',
+                      color: 'var(--danger)',
+                      borderColor: 'var(--danger-border, #fecaca)',
+                      background: '#fef2f2'
+                    }}
+                    title="Clear all turnout votes and reset candidate counts to 0"
+                  >
+                    <RotateCcw size={13} /> Reset All Votes & Counts
+                  </button>
                 </div>
               </div>
 
@@ -1025,6 +1064,54 @@ export default function SuperadminApp() {
                     style={{ background: 'var(--warning)', borderColor: 'var(--warning)', color: '#000' }}
                   >
                     {resettingVote ? 'Resetting...' : 'Yes, Reset Voter Ballot'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================= MODAL: RESET ALL VOTES & CANDIDATE COUNTS ================= */}
+          {showResetElectionModal && (
+            <div className="modal-overlay">
+              <div className="modal-card" style={{ maxWidth: '480px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem', color: 'var(--danger)' }}>
+                  <AlertCircle size={24} />
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                    Reset All Votes & Candidate Counts to 0
+                  </h3>
+                </div>
+
+                <div style={{ background: '#fef2f2', borderRadius: 'var(--radius-md)', padding: '1rem', marginBottom: '1.15rem', border: '1px solid #fecaca', fontSize: '0.85rem', color: '#991b1b' }}>
+                  <strong>Scope:</strong>{' '}
+                  {voterCampusFilter !== 'all' ? `${voterCampusFilter} only` : 'ALL Campuses'}
+                </div>
+
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', lineHeight: '1.45' }}>
+                  This will permanently clear the database election tallies so you can start fresh:
+                  <ul style={{ margin: '8px 0 0 1.25rem', padding: 0 }}>
+                    <li>Delete all recorded voter turnout rows from <code>votes</code> ({voterCampusFilter !== 'all' ? voterCampusFilter : 'all campuses'}).</li>
+                    <li>Reset <code>candidates.votes_count</code> back to <strong>0</strong> for all matching candidates.</li>
+                    <li>Allow every student to cast a fresh ballot.</li>
+                  </ul>
+                </p>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setShowResetElectionModal(false)}
+                    disabled={resettingElection}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleConfirmResetElection}
+                    disabled={resettingElection}
+                    style={{ background: 'var(--danger)', borderColor: 'var(--danger)', color: '#fff' }}
+                  >
+                    {resettingElection ? 'Resetting to 0...' : 'Confirm Reset to 0'}
                   </button>
                 </div>
               </div>

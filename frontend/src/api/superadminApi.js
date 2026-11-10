@@ -66,6 +66,13 @@ export const superadminApi = {
       method: 'POST'
     }),
 
+  resetElection: (campus = '') => {
+    const query = campus && campus !== 'all' ? `?campus=${encodeURIComponent(campus)}` : '';
+    return apiClient(`/api/superadmin/reset-election${query}`, {
+      method: 'POST'
+    });
+  },
+
   // Candidate Listing
   getCandidates: (campus = '') => {
     const query = campus ? `?campus=${encodeURIComponent(campus)}` : '';

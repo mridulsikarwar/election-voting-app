@@ -288,6 +288,40 @@ def reset_vote_by_id(vote_id: str) -> Dict[str, Any]:
         }
 
 
+def reset_election_votes(campus: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Atomically clear all votes (participation records) and reset all candidate vote counts to 0,
+    optionally scoped to a single campus.
+    """
+    clean_campus = campus.strip() if campus and campus.strip() and campus.strip().lower() != "all" else None
+
+    with get_db() as conn:
+        if clean_campus:
+            votes_cursor = conn.execute("""
+                DELETE FROM votes
+                WHERE club_id IN (SELECT id FROM clubs WHERE LOWER(campus) = LOWER(?))
+            """, (clean_campus,))
+            cands_cursor = conn.execute("""
+                UPDATE candidates
+                SET votes_count = 0
+                WHERE club_id IN (SELECT id FROM clubs WHERE LOWER(campus) = LOWER(?))
+            """, (clean_campus,))
+            scope_label = f"campus '{clean_campus}'"
+        else:
+            votes_cursor = conn.execute("DELETE FROM votes")
+            cands_cursor = conn.execute("UPDATE candidates SET votes_count = 0")
+            scope_label = "all campuses"
+
+        conn.commit()
+        return {
+            "success": True,
+            "campus_filter": clean_campus,
+            "deleted_votes": votes_cursor.rowcount,
+            "reset_candidates": cands_cursor.rowcount,
+            "message": f"Reset complete for {scope_label}: cleared {votes_cursor.rowcount} vote record(s) and set {cands_cursor.rowcount} candidate vote count(s) to 0."
+        }
+
+
 def _fetch_anonymized_turnout(campus: Optional[str] = None, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
     """
     Fetch anonymized voter participation records (never exposes candidate choices).

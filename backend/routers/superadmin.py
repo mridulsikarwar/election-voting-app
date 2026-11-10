@@ -249,6 +249,18 @@ def reset_single_vote_endpoint(vote_id: str):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.post("/reset-election")
+def reset_election_endpoint(campus: Optional[str] = Query(None, description="Optional campus name to scope the reset")):
+    """
+    Reset all voter participation records and set all candidate vote counts back to 0
+    (optionally scoped to a specific campus).
+    """
+    try:
+        return db.reset_election_votes(campus=campus)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # ============================================================================
 # CANDIDATE LISTING & CAMPUS VOTING ENDPOINTS
 # ============================================================================
