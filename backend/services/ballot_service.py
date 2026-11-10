@@ -1,38 +1,58 @@
 from typing import Optional, Dict, Any
 from collections import defaultdict
-from repositories import (
-    get_campus_by_id,
-    get_clubs,
-    get_all_candidates,
-)
 from core.database import get_db
 
 
 def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
     Assembles campus-specific clubs, candidates, and real-time voting status for a student.
-    Strictly filters out other campuses' data.
-    Optimized to run in single batch.
+    Strictly filters out other campuses' data and executes on a single pooled DB connection.
     """
     student_campus = student["campus"]
-    campus_info = get_campus_by_id(student_campus)
-    
-    # Strictly fetch clubs belonging to this student's campus
-    campus_clubs = get_clubs(active_only=True, campus=student_campus)
-    
-    # Fetch all voted positions for this student in ONE query
+
     with get_db() as conn:
+        campus_row = conn.execute(
+            "SELECT * FROM campuses WHERE id = ? OR LOWER(name) = LOWER(?) OR LOWER(code) = LOWER(?)",
+            (student_campus.strip(), student_campus.strip(), student_campus.strip())
+        ).fetchone()
+        campus_info = dict(campus_row) if campus_row else None
+
+        club_rows = conn.execute(
+            "SELECT * FROM clubs WHERE is_active = 1 AND LOWER(campus) = LOWER(?) ORDER BY name ASC",
+            (student_campus.strip(),)
+        ).fetchall()
+        campus_clubs = [dict(r) for r in club_rows]
+
         voted_rows = conn.execute(
             "SELECT club_id, COALESCE(position, 'President') AS position FROM votes WHERE LOWER(student_id) = LOWER(?)",
             (student["enrollment_id"].strip(),)
         ).fetchall()
+
+        cand_rows = conn.execute("""
+            SELECT 
+                c.id,
+                c.student_id,
+                s.name AS student_name,
+                s.email AS student_email,
+                s.department AS student_department,
+                s.campus AS student_campus,
+                c.club_id,
+                COALESCE(c.position, 'President') AS position,
+                COALESCE(c.votes_count, 0) AS votes_count,
+                COALESCE(c.image_url, '') AS image_url,
+                COALESCE(c.manifesto, '') AS manifesto
+            FROM candidates c
+            JOIN students s ON c.student_id = s.enrollment_id
+            JOIN clubs cl ON c.club_id = cl.id
+            WHERE LOWER(cl.campus) = LOWER(?) OR LOWER(s.campus) = LOWER(?)
+            ORDER BY cl.name ASC, c.position ASC, votes_count DESC, s.name ASC
+        """, (student_campus.strip(), student_campus.strip())).fetchall()
+        all_candidates = [dict(r) for r in cand_rows]
         
     voted_positions_by_club = defaultdict(set)
     for r in voted_rows:
         voted_positions_by_club[r["club_id"]].add(r["position"])
 
-    # Batch fetch all candidates for this campus (with 15s delay)
-    all_candidates = get_all_candidates(campus=student_campus, min_age_seconds=15)
     candidates_by_club = defaultdict(list)
     for c in all_candidates:
         candidates_by_club[c["club_id"]].append({

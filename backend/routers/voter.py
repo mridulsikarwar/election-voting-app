@@ -76,36 +76,41 @@ def get_campus_ballot(identifier: str = Query(..., description="Student Email or
 def get_voter_clubs(campus: Optional[str] = None):
     """
     Fetch active election clubs with candidate lists and real-time live turnout metrics, optionally filtered by campus.
+    Optimized to avoid N+1 database queries.
     """
     try:
+        from collections import defaultdict
         clubs = db.get_clubs(active_only=True, campus=campus)
         total_votes = db.get_total_votes_count(campus=campus, min_age_seconds=15)
+        all_candidates = db.get_all_candidates(campus=campus)
+
+        candidates_by_club = defaultdict(list)
+        for c in all_candidates:
+            candidates_by_club[c["club_id"]].append({
+                "id": c["id"],
+                "club_id": c["club_id"],
+                "student_id": c["student_id"],
+                "name": c["student_name"],
+                "email": c["student_email"],
+                "department": c["student_department"],
+                "campus": c["student_campus"],
+                "position": c.get("position", "President"),
+                "votes": c["votes_count"],
+                "image_url": c.get("image_url") or "",
+                "manifesto": c.get("manifesto") or ""
+            })
 
         results = []
         for club in clubs:
-            candidates = db.get_candidates_by_club(club["id"], min_age_seconds=15)
-            club_votes = sum(c["votes_count"] for c in candidates)
+            club_cands = candidates_by_club.get(club["id"], [])
+            club_votes = sum(c["votes"] for c in club_cands)
             results.append({
                 "id": club["id"],
                 "name": club["name"],
                 "campus": club["campus"],
                 "description": club["description"],
                 "votes_cast": club_votes,
-                "candidates": [
-                    {
-                        "id": c["id"],
-                        "student_id": c["student_id"],
-                        "name": c["student_name"],
-                        "email": c["student_email"],
-                        "department": c["student_department"],
-                        "campus": c["student_campus"],
-                        "position": c.get("position", "President"),
-                        "votes": c["votes_count"],
-                        "image_url": c.get("image_url") or "",
-                        "manifesto": c.get("manifesto") or ""
-                    }
-                    for c in candidates
-                ]
+                "candidates": club_cands
             })
 
         return {

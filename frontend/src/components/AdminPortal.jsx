@@ -111,6 +111,7 @@ export default function AdminPortal({
     showEditCampusModal ||
     showAddClubModal ||
     showAddCandidateModal ||
+    showEditCandidateModal ||
     showAddStudentModal ||
     showBulkUploadModal
   );
@@ -122,10 +123,14 @@ export default function AdminPortal({
     }
   }, [isAdminLoggedIn, selectedCampusFilter]);
 
-  // Periodic polling interval strictly paused when any modal is open
+  // Periodic polling interval strictly paused when any modal is open or tab hidden
   useEffect(() => {
     if (!isAdminLoggedIn || anyModalOpen) return;
-    const interval = setInterval(fetchDashboardData, 5000);
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        fetchDashboardData();
+      }
+    }, 12000);
     return () => clearInterval(interval);
   }, [isAdminLoggedIn, anyModalOpen, selectedCampusFilter]);
 

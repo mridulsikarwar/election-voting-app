@@ -1,5 +1,6 @@
 import os
 import re
+import time
 import sqlite3
 from typing import Any, List, Optional
 from config import DB_PATH
@@ -15,6 +16,8 @@ except ImportError:
     psycopg2 = None
 
 _POSTGRES_POOL = None
+_CONN_LAST_USED = {}
+_IDLE_PING_SECONDS = 30.0
 
 
 def get_postgres_pool(db_url: str):
@@ -70,6 +73,18 @@ class PostgresCursor:
             raise e
         return self
 
+    def executemany(self, sql: str, seq_of_params: List[Any]):
+        adapted_sql = adapt_sql_for_postgres(sql)
+        if not adapted_sql or adapted_sql.strip() == "":
+            return self
+        try:
+            self._cursor.executemany(adapted_sql, seq_of_params)
+        except Exception as e:
+            if self._conn_wrapper:
+                self._conn_wrapper.rollback()
+            raise e
+        return self
+
     def fetchone(self) -> Optional[PostgresRow]:
         try:
             row = self._cursor.fetchone()
@@ -117,6 +132,11 @@ class PostgresConnection:
         cur.execute(sql, params)
         return cur
 
+    def executemany(self, sql: str, seq_of_params: List[Any]) -> PostgresCursor:
+        cur = self.cursor()
+        cur.executemany(sql, seq_of_params)
+        return cur
+
     def commit(self):
         try:
             self._conn.commit()
@@ -133,6 +153,10 @@ class PostgresConnection:
         if not self._is_closed:
             self._is_closed = True
             is_dead = bool(getattr(self._conn, "closed", 0))
+            if is_dead:
+                _CONN_LAST_USED.pop(id(self._conn), None)
+            else:
+                _CONN_LAST_USED[id(self._conn)] = time.monotonic()
             if self._pool:
                 try:
                     self._pool.putconn(self._conn, close=is_dead)
@@ -198,19 +222,25 @@ def get_db():
                 db_url = db_url.replace("postgres://", "postgresql://", 1)
             pool = get_postgres_pool(db_url)
             raw_conn = pool.getconn()
-            # Validate pooled connection in case Neon/cloud closed an idle socket
-            try:
-                if getattr(raw_conn, "closed", 0):
-                    raise RuntimeError("Closed pooled connection")
-                with raw_conn.cursor() as ping_cur:
-                    ping_cur.execute("SELECT 1")
-                raw_conn.rollback()
-            except Exception:
+            now = time.monotonic()
+            last_used = _CONN_LAST_USED.get(id(raw_conn), 0.0)
+            is_closed = bool(getattr(raw_conn, "closed", 0))
+            # Only ping if closed or idle beyond threshold (avoids doubling RTT on every query)
+            if is_closed or (now - last_used) > _IDLE_PING_SECONDS:
                 try:
-                    pool.putconn(raw_conn, close=True)
+                    if is_closed:
+                        raise RuntimeError("Closed pooled connection")
+                    with raw_conn.cursor() as ping_cur:
+                        ping_cur.execute("SELECT 1")
+                    raw_conn.rollback()
                 except Exception:
-                    pass
-                raw_conn = pool.getconn()
+                    _CONN_LAST_USED.pop(id(raw_conn), None)
+                    try:
+                        pool.putconn(raw_conn, close=True)
+                    except Exception:
+                        pass
+                    raw_conn = pool.getconn()
+            _CONN_LAST_USED[id(raw_conn)] = now
             return PostgresConnection(raw_conn, pool=pool)
         except Exception as e:
             print(f"[DATABASE] PostgreSQL pool lease failed ({e}). Falling back to SQLite.")

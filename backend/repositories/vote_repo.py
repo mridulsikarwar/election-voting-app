@@ -28,112 +28,155 @@ def has_student_voted_in_club(student_id: str, club_id: str, position: Optional[
 
 def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, str]]) -> Dict[str, Any]:
     """
-    Atomically cast multiple club selections in one seamless submission.
-    Validates:
-      1. Student exists and identifies their registered campus.
-      2. Campus voting status is ACTIVE (started) - prevents voting if campus voting is stopped.
-      3. Every selected club and candidate belongs to the student's registered campus.
-      4. Student has not already voted for the same position in any of the selected clubs.
-      5. Single atomic transaction increments candidate counters and records anonymized participation audit logs.
+    Atomically cast multiple club selections in one seamless submission using a single pooled DB connection.
+    Validates student, campus voting status, campus boundaries, and duplicate votes in batched queries.
     """
-    student = get_student_by_email_or_id(student_identifier)
-    if not student:
-        raise ValueError(f"STUDENT_NOT_FOUND: Student '{student_identifier}' is not registered in the system.")
-
     if not vote_selections or len(vote_selections) == 0:
         raise ValueError("NO_VOTES: No club candidate selections were provided.")
 
-    student_campus = student["campus"].strip()
-    
-    # Check campus voting status (Start/Stop Voting per campus)
-    campus_info = get_campus_by_id(student_campus)
-    if not campus_info or campus_info.get("is_voting_active", 1) == 0:
-        raise ValueError(f"VOTING_STOPPED: Voting is currently stopped for '{student_campus}'. Please contact the election administrator to start voting.")
-
-    student_enrollment = student["enrollment_id"]
+    ident_clean = student_identifier.strip()
     now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    # Step 1: Pre-validation of all selections
-    validated_votes = []
-    seen_club_positions = set()
-
+    # Pre-check payload structure before opening DB transaction
+    candidate_ids = []
+    club_ids = []
     for item in vote_selections:
-        club_id = item.get("club_id")
-        candidate_id = item.get("candidate_id")
-
-        if not club_id or not candidate_id:
+        cid = item.get("club_id")
+        cand_id = item.get("candidate_id")
+        if not cid or not cand_id:
             raise ValueError("INVALID_PAYLOAD: Each vote must specify both club_id and candidate_id.")
+        candidate_ids.append(cand_id)
+        club_ids.append(cid)
 
-        candidate = get_candidate_by_id(candidate_id)
-        if not candidate:
-            raise ValueError(f"CANDIDATE_NOT_FOUND: Candidate '{candidate_id}' does not exist.")
+    unique_cand_ids = list(dict.fromkeys(candidate_ids))
+    unique_club_ids = list(dict.fromkeys(club_ids))
+    cand_placeholders = ", ".join(["?"] * len(unique_cand_ids))
+    club_placeholders = ", ".join(["?"] * len(unique_club_ids))
 
-        position = item.get("position") or candidate.get("position", "President")
-
-        selection_key = (club_id, position)
-        if selection_key in seen_club_positions:
-            raise ValueError(f"DUPLICATE_SELECTION: Multiple candidate selections submitted for {position} in club '{club_id}'.")
-        seen_club_positions.add(selection_key)
-
-        club = get_club_by_id(club_id)
-        if not club:
-            raise ValueError(f"CLUB_NOT_FOUND: Club '{club_id}' does not exist.")
-
-        # STRICT CAMPUS ACCESS CHECK
-        if club["campus"].strip().lower() != student_campus.lower():
-            raise ValueError(
-                f"CAMPUS_ACCESS_DENIED: Student '{student['name']}' belongs to '{student_campus}', "
-                f"but club '{club['name']}' is restricted to '{club['campus']}'."
-            )
-
-        if candidate["club_id"] != club_id:
-            raise ValueError(f"CANDIDATE_MISMATCH: Candidate '{candidate['student_name']}' does not belong to club '{club['name']}'.")
-
-        # Duplicate Vote check for this specific position in this club
-        if has_student_voted_in_club(student_enrollment, club_id, position=position):
-            raise ValueError(f"DUPLICATE_VOTE: You have already cast a ballot for {position} in '{club['name']}'.")
-
-        validated_votes.append({
-            "club_id": club_id,
-            "club_name": club["name"],
-            "candidate_id": candidate_id,
-            "candidate_name": candidate["student_name"],
-            "candidate_department": candidate["student_department"],
-            "position": position
-        })
-
-    # Step 2: Atomic Secret-Ballot Transaction
-    # Strict Ballot Secrecy: votes table ONLY logs participation (student_id, club_id, position, created_at).
-    # candidate_id is NEVER stored alongside student_id in the database; only aggregate votes_count is incremented.
-    receipt_codes = []
     ballot_details = []
+    student_enrollment = ""
+    student_name = ""
+    student_email = ""
+    student_campus = ""
 
     with get_db() as conn:
+        # 1. Fetch student (1 query)
+        student_row = conn.execute(
+            "SELECT * FROM students WHERE LOWER(email) = LOWER(?) OR LOWER(enrollment_id) = LOWER(?)",
+            (ident_clean, ident_clean)
+        ).fetchone()
+        if not student_row:
+            raise ValueError(f"STUDENT_NOT_FOUND: Student '{student_identifier}' is not registered in the system.")
+        student = dict(student_row)
+        student_enrollment = student["enrollment_id"]
+        student_name = student["name"]
+        student_email = student["email"]
+        student_campus = student["campus"].strip()
+
+        # 2. Fetch campus voting status (1 query)
+        campus_row = conn.execute(
+            "SELECT id, name, is_voting_active FROM campuses WHERE id = ? OR LOWER(name) = LOWER(?) OR LOWER(code) = LOWER(?)",
+            (student_campus, student_campus, student_campus)
+        ).fetchone()
+        campus_info = dict(campus_row) if campus_row else None
+        if not campus_info or campus_info.get("is_voting_active", 1) == 0:
+            raise ValueError(f"VOTING_STOPPED: Voting is currently stopped for '{student_campus}'. Please contact the election administrator to start voting.")
+
+        # 3. Batch-fetch all selected candidates and clubs (2 queries instead of 2*N)
+        cand_rows = conn.execute(f"""
+            SELECT c.id, c.club_id, COALESCE(c.position, 'President') AS position, s.name AS student_name
+            FROM candidates c
+            JOIN students s ON c.student_id = s.enrollment_id
+            WHERE c.id IN ({cand_placeholders})
+        """, unique_cand_ids).fetchall()
+        cands_by_id = {r["id"]: dict(r) for r in cand_rows}
+
+        club_rows = conn.execute(f"""
+            SELECT id, name, campus FROM clubs WHERE id IN ({club_placeholders})
+        """, unique_club_ids).fetchall()
+        clubs_by_id = {r["id"]: dict(r) for r in club_rows}
+
+        # 4. Batch-fetch student's existing votes (1 query instead of N)
+        existing_rows = conn.execute(
+            "SELECT club_id, COALESCE(position, 'President') AS position FROM votes WHERE LOWER(student_id) = LOWER(?)",
+            (student_enrollment.strip(),)
+        ).fetchall()
+        already_voted = {(r["club_id"], r["position"].strip().lower()) for r in existing_rows}
+
+        # 5. Validate all selections in memory
+        validated_votes = []
+        seen_club_positions = set()
+
+        for item in vote_selections:
+            club_id = item.get("club_id")
+            candidate_id = item.get("candidate_id")
+
+            candidate = cands_by_id.get(candidate_id)
+            if not candidate:
+                raise ValueError(f"CANDIDATE_NOT_FOUND: Candidate '{candidate_id}' does not exist.")
+
+            position = item.get("position") or candidate.get("position", "President")
+            selection_key = (club_id, position)
+            if selection_key in seen_club_positions:
+                raise ValueError(f"DUPLICATE_SELECTION: Multiple candidate selections submitted for {position} in club '{club_id}'.")
+            seen_club_positions.add(selection_key)
+
+            club = clubs_by_id.get(club_id)
+            if not club:
+                raise ValueError(f"CLUB_NOT_FOUND: Club '{club_id}' does not exist.")
+
+            if club["campus"].strip().lower() != student_campus.lower():
+                raise ValueError(
+                    f"CAMPUS_ACCESS_DENIED: Student '{student_name}' belongs to '{student_campus}', "
+                    f"but club '{club['name']}' is restricted to '{club['campus']}'."
+                )
+
+            if candidate["club_id"] != club_id:
+                raise ValueError(f"CANDIDATE_MISMATCH: Candidate '{candidate['student_name']}' does not belong to club '{club['name']}'.")
+
+            if (club_id, position.strip().lower()) in already_voted:
+                raise ValueError(f"DUPLICATE_VOTE: You have already cast a ballot for {position} in '{club['name']}'.")
+
+            validated_votes.append({
+                "club_id": club_id,
+                "club_name": club["name"],
+                "candidate_id": candidate_id,
+                "position": position
+            })
+
+        # 6. Atomic Secret-Ballot Transaction (batched INSERT + batched UPDATE)
+        vote_rows_to_insert = []
+        cand_ids_to_increment = []
+        ts_ms = int(datetime.now().timestamp() * 1000)
+
         for v in validated_votes:
-            vote_id = f"VOTE-{int(datetime.now().timestamp() * 1000)}-{uuid.uuid4().hex[:6].upper()}"
-            conn.execute("""
-                INSERT INTO votes (id, student_id, club_id, position, created_at)
-                VALUES (?, ?, ?, ?, ?)
-            """, (vote_id, student_enrollment, v["club_id"], v["position"], now_iso))
-
-            conn.execute("""
-                UPDATE candidates
-                SET votes_count = votes_count + 1
-                WHERE id = ?
-            """, (v["candidate_id"],))
-
-            receipt_codes.append(vote_id)
+            vote_id = f"VOTE-{ts_ms}-{uuid.uuid4().hex[:6].upper()}"
+            vote_rows_to_insert.append((vote_id, student_enrollment, v["club_id"], v["position"], now_iso))
+            cand_ids_to_increment.append(v["candidate_id"])
             ballot_details.append({
                 "vote_id": vote_id,
                 "student_id": student_enrollment,
-                "student_name": student["name"],
-                "student_email": student["email"],
+                "student_name": student_name,
+                "student_email": student_email,
                 "student_campus": student_campus,
                 "club_id": v["club_id"],
                 "club_name": v["club_name"],
                 "position": v["position"],
                 "timestamp": now_iso
             })
+
+        conn.executemany("""
+            INSERT INTO votes (id, student_id, club_id, position, created_at)
+            VALUES (?, ?, ?, ?, ?)
+        """, vote_rows_to_insert)
+
+        unique_inc_ids = list(dict.fromkeys(cand_ids_to_increment))
+        inc_placeholders = ", ".join(["?"] * len(unique_inc_ids))
+        conn.execute(f"""
+            UPDATE candidates
+            SET votes_count = votes_count + 1
+            WHERE id IN ({inc_placeholders})
+        """, unique_inc_ids)
 
         conn.commit()
 
@@ -142,8 +185,8 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
     return {
         "master_receipt_id": master_receipt_id,
         "student_id": student_enrollment,
-        "student_name": student["name"],
-        "student_email": student["email"],
+        "student_name": student_name,
+        "student_email": student_email,
         "student_campus": student_campus,
         "total_clubs_voted": len(ballot_details),
         "timestamp": now_iso,

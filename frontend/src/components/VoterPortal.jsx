@@ -62,10 +62,14 @@ export default function VoterPortal({
   });
   const googleBtnRef = useRef(null);
 
-  // Fetch Global Turnout Metrics on mount & poll every 4s
+  // Fetch Global Turnout Metrics on mount & poll every 15s when tab is visible
   useEffect(() => {
     fetchGlobalMetrics();
-    const interval = setInterval(fetchGlobalMetrics, 4000);
+    const interval = setInterval(() => {
+      if (!document.hidden && !isSubmittingRef.current) {
+        fetchGlobalMetrics();
+      }
+    }, 15000);
     return () => clearInterval(interval);
   }, []);
 
@@ -102,12 +106,16 @@ export default function VoterPortal({
     }
   };
 
-  // Real-time polling of campus ballot status (Start/Stop voting sync)
+  // Real-time polling of campus ballot status (Start/Stop voting sync every 15s)
   useEffect(() => {
     if (currentStep !== 2 || !studentProfile) return;
 
     refreshCampusBallot();
-    const interval = setInterval(refreshCampusBallot, 3000);
+    const interval = setInterval(() => {
+      if (!document.hidden && !isSubmittingRef.current) {
+        refreshCampusBallot();
+      }
+    }, 15000);
     return () => clearInterval(interval);
   }, [currentStep, studentProfile]);
 
