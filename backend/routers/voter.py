@@ -190,7 +190,7 @@ def cast_vote_endpoint(req: CastVoteRequest):
                 "receipt_id": vote_result["vote_id"],
                 "voter_email": vote_result["student_email"] or identifier,
                 "club_name": vote_result["club_name"],
-                "candidate_name": vote_result["candidate_name"],
+                "position": vote_result.get("position", "President"),
                 "timestamp": vote_result["timestamp"]
             }
         }

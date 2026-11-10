@@ -43,7 +43,6 @@ export default function SuperadminApp() {
   const [voterSearch, setVoterSearch] = useState('');
   const [voterCampusFilter, setVoterCampusFilter] = useState('all');
   const [voterClubFilter, setVoterClubFilter] = useState('all');
-  const [voterCandidateFilter, setVoterCandidateFilter] = useState('all');
 
   // Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -286,18 +285,13 @@ export default function SuperadminApp() {
     new Set(voterTurnouts.map(v => v.club_name).filter(Boolean))
   );
 
-  const voterCandidates = Array.from(
-    new Set(voterTurnouts.map(v => v.candidate_name).filter(Boolean))
-  );
-
   const filteredTurnouts = voterTurnouts.filter(v => {
     const name = v?.student_name || '';
     const sid = v?.student_id || '';
     const email = v?.student_email || '';
     const club = v?.club_name || '';
     const campus = v?.student_campus || v?.club_campus || '';
-    const candName = v?.candidate_name || '';
-    const candId = v?.candidate_id || '';
+    const position = v?.position || '';
     const vid = v?.vote_id || '';
     const search = (voterSearch || '').toLowerCase();
     const matchesSearch = name.toLowerCase().includes(search) || 
@@ -305,13 +299,11 @@ export default function SuperadminApp() {
                           email.toLowerCase().includes(search) || 
                           club.toLowerCase().includes(search) ||
                           campus.toLowerCase().includes(search) ||
-                          candName.toLowerCase().includes(search) ||
-                          candId.toLowerCase().includes(search) ||
+                          position.toLowerCase().includes(search) ||
                           vid.toLowerCase().includes(search);
     const matchesCampus = voterCampusFilter === 'all' || campus.toLowerCase() === voterCampusFilter.toLowerCase();
     const matchesClub = voterClubFilter === 'all' || club.toLowerCase() === voterClubFilter.toLowerCase();
-    const matchesCandidate = voterCandidateFilter === 'all' || candName.toLowerCase() === voterCandidateFilter.toLowerCase();
-    return matchesSearch && matchesCampus && matchesClub && matchesCandidate;
+    return matchesSearch && matchesCampus && matchesClub;
   });
 
   const totalCandidateVotes = candidates.reduce((sum, c) => sum + (c.votes_count || 0), 0);
@@ -395,7 +387,7 @@ export default function SuperadminApp() {
                 className={`nav-tab-btn ${activeTab === 'voters' ? 'active' : ''}`}
                 onClick={() => setActiveTab('voters')}
               >
-                <Vote size={15} /> Who Voted Who ({voterTurnouts.length})
+                <Vote size={15} /> Voter Turnouts ({voterTurnouts.length})
               </button>
               <button 
                 type="button"
@@ -650,19 +642,19 @@ export default function SuperadminApp() {
             </div>
           )}
 
-          {/* ================= TAB 3: WHO VOTED WHO & BALLOTS AUDIT ================= */}
+          {/* ================= TAB 3: ANONYMIZED VOTER TURNOUT & BALLOT RESET ================= */}
           {activeTab === 'voters' && (
             <div className="clean-card" style={{ padding: '1.25rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '1.25rem' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h2 style={{ fontSize: '1.15rem', fontWeight: 700 }}>🔍 Live Ballots & "Who Voted Who" Audit</h2>
+                    <h2 style={{ fontSize: '1.15rem', fontWeight: 700 }}>🪪 Live Voter Turnout & Ballot Reset</h2>
                     <span style={{ fontSize: '0.72rem', background: 'var(--primary-light)', color: 'var(--primary)', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
-                      Superadmin Exclusive
+                      Secret Ballot Enforced
                     </span>
                   </div>
                   <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '4px' }}>
-                    Complete audit trail identifying which student voter cast a ballot for which candidate across all club elections, with single-click ballot reset authority.
+                    Participation audit trail showing which students have voted in each club & office (candidate choices are never stored or visible).
                   </p>
                 </div>
 
@@ -695,26 +687,12 @@ export default function SuperadminApp() {
                     </select>
                   )}
 
-                  {voterCandidates.length > 0 && (
-                    <select
-                      className="form-control"
-                      value={voterCandidateFilter}
-                      onChange={(e) => setVoterCandidateFilter(e.target.value)}
-                      style={{ fontSize: '0.8rem', padding: '5px 10px', minWidth: '140px' }}
-                    >
-                      <option value="all">All Candidates</option>
-                      {voterCandidates.map(cand => (
-                        <option key={cand} value={cand}>{cand}</option>
-                      ))}
-                    </select>
-                  )}
-
                   <div style={{ position: 'relative', width: '220px' }}>
                     <Search size={14} style={{ position: 'absolute', left: '8px', top: '9px', color: 'var(--text-muted)' }} />
                     <input
                       type="text"
                       className="form-control"
-                      placeholder="Search voter, candidate, receipt..."
+                      placeholder="Search voter, club, receipt..."
                       value={voterSearch}
                       onChange={(e) => setVoterSearch(e.target.value)}
                       style={{ paddingLeft: '28px', fontSize: '0.8rem' }}
@@ -728,14 +706,13 @@ export default function SuperadminApp() {
                 <span>Total Recorded Ballots: <strong style={{ color: 'var(--text-main)' }}>{voterTurnouts.length}</strong></span>
                 <span>•</span>
                 <span>Filtered Results: <strong style={{ color: 'var(--primary)' }}>{filteredTurnouts.length}</strong></span>
-                {(voterSearch || voterCampusFilter !== 'all' || voterClubFilter !== 'all' || voterCandidateFilter !== 'all') && (
+                {(voterSearch || voterCampusFilter !== 'all' || voterClubFilter !== 'all') && (
                   <button
                     type="button"
                     onClick={() => {
                       setVoterSearch('');
                       setVoterCampusFilter('all');
                       setVoterClubFilter('all');
-                      setVoterCandidateFilter('all');
                     }}
                     style={{ background: 'none', border: 'none', color: 'var(--danger)', fontSize: '0.75rem', cursor: 'pointer', marginLeft: 'auto', textDecoration: 'underline' }}
                   >
@@ -752,7 +729,7 @@ export default function SuperadminApp() {
                       <th>Voter (Student)</th>
                       <th>Department & Campus</th>
                       <th>Club Election</th>
-                      <th style={{ minWidth: '180px' }}>🎯 Voted For (Candidate)</th>
+                      <th>Office / Position</th>
                       <th>Timestamp</th>
                       <th style={{ textAlign: 'right' }}>Actions</th>
                     </tr>
@@ -781,36 +758,17 @@ export default function SuperadminApp() {
                             <span style={{ fontWeight: 600 }}>{v.club_name}</span>
                           </td>
                           <td>
-                            <div style={{
-                              background: 'rgba(99, 102, 241, 0.08)',
-                              border: '1px solid rgba(99, 102, 241, 0.2)',
-                              padding: '5px 10px',
-                              borderRadius: '6px',
-                              display: 'inline-flex',
-                              flexDirection: 'column',
-                              gap: '2px'
+                            <span style={{
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              padding: '3px 9px',
+                              borderRadius: 'var(--radius-full)',
+                              background: (v.position === 'Vice President') ? '#ccfbf1' : 'var(--primary-light)',
+                              color: (v.position === 'Vice President') ? '#0f766e' : 'var(--primary)',
+                              border: `1px solid ${(v.position === 'Vice President') ? '#99f6e4' : 'var(--primary-border)'}`
                             }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                                <strong style={{ color: (v.position === 'Vice President') ? '#0d9488' : 'var(--primary)', fontSize: '0.88rem' }}>
-                                  {v.candidate_name || v.candidate_id || 'Unknown Candidate'}
-                                </strong>
-                                <span style={{
-                                  fontSize: '0.68rem',
-                                  fontWeight: 700,
-                                  padding: '1px 6px',
-                                  borderRadius: '4px',
-                                  background: (v.position === 'Vice President') ? '#ccfbf1' : 'var(--primary-light)',
-                                  color: (v.position === 'Vice President') ? '#0f766e' : 'var(--primary)'
-                                }}>
-                                  {v.position === 'Vice President' ? '🎖️ VP' : '👑 Pres'}
-                                </span>
-                              </div>
-                              {v.candidate_department && (
-                                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                                  {v.candidate_department}
-                                </div>
-                              )}
-                            </div>
+                              {v.position === 'Vice President' ? 'Vice President' : 'President'}
+                            </span>
                           </td>
                           <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                             {v.voted_at || '—'}
@@ -826,7 +784,7 @@ export default function SuperadminApp() {
                                 color: 'var(--warning)', 
                                 borderColor: 'var(--warning-border)' 
                               }}
-                              title={`Reset vote cast by ${v.student_name} for ${v.candidate_name || v.candidate_id}`}
+                              title={`Reset participation record for ${v.student_name} in ${v.club_name}`}
                             >
                               <RotateCcw size={13} /> Reset Ballot
                             </button>
@@ -1010,7 +968,7 @@ export default function SuperadminApp() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem', color: 'var(--warning)' }}>
                   <RotateCcw size={24} />
                   <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                    Reset Voter Ballot & Deduct Vote Bank
+                    Reset Voter Participation Record
                   </h3>
                 </div>
 
@@ -1032,10 +990,8 @@ export default function SuperadminApp() {
                     <span style={{ fontWeight: 600 }}>{voterToReset.club_name}</span>
                   </div>
                   <div style={{ marginBottom: '6px' }}>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>🎯 Voted For (Candidate):</span>{' '}
-                    <strong style={{ color: 'var(--primary)', fontSize: '0.95rem' }}>
-                      {voterToReset.candidate_name || voterToReset.candidate_id || 'Unknown Candidate'}
-                    </strong>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Office / Position:</span>{' '}
+                    <span style={{ fontWeight: 600 }}>{voterToReset.position || 'President'}</span>
                   </div>
                   <div>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Receipt Code:</span>{' '}
@@ -1044,11 +1000,10 @@ export default function SuperadminApp() {
                 </div>
 
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.25rem', lineHeight: '1.4' }}>
-                  Are you sure you want to reset this voter's ballot? This action will:
+                  Are you sure you want to reset this voter's participation record? This action will:
                   <ul style={{ margin: '8px 0 0 1.25rem', padding: 0 }}>
-                    <li><strong>Deduct 1 vote</strong> from candidate <strong>{voterToReset.candidate_name || voterToReset.candidate_id}</strong>'s vote bank.</li>
-                    <li><strong>Restore eligibility</strong> for <strong>{voterToReset.student_name}</strong> to vote again in the {voterToReset.club_name} election.</li>
-                    <li>Permanently delete the ballot record from turnout logs.</li>
+                    <li><strong>Restore eligibility</strong> for <strong>{voterToReset.student_name}</strong> to vote again for <strong>{voterToReset.position || 'President'}</strong> in the {voterToReset.club_name} election.</li>
+                    <li>Permanently remove the participation record from turnout logs while preserving strict ballot secrecy.</li>
                   </ul>
                 </p>
 

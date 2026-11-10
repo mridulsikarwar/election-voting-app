@@ -87,13 +87,12 @@ def init_db():
             );
         """)
 
-        # 7. Votes Table
+        # 7. Votes Table (Participation Ledger only — candidate_id omitted for ballot secrecy)
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS votes (
                 id TEXT PRIMARY KEY,
                 student_id TEXT NOT NULL,
                 club_id TEXT NOT NULL,
-                candidate_id TEXT,
                 position TEXT NOT NULL DEFAULT 'President',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
@@ -113,6 +112,31 @@ def init_db():
                 pass
             try:
                 cursor.execute("DROP INDEX IF EXISTS idx_votes_student_club;")
+                cursor.execute("DROP INDEX IF EXISTS idx_votes_candidate;")
+            except Exception:
+                pass
+            # One-time migration: preserve candidate tallies then drop votes.candidate_id for ballot secrecy
+            try:
+                cursor.execute("""
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_name = 'votes' AND column_name = 'candidate_id';
+                """)
+                if cursor.fetchone():
+                    cursor.execute("""
+                        UPDATE votes
+                        SET position = COALESCE(
+                            (SELECT c.position FROM candidates c WHERE c.id = votes.candidate_id),
+                            'President'
+                        )
+                        WHERE position IS NULL OR position = '';
+                    """)
+                    cursor.execute("""
+                        UPDATE candidates
+                        SET votes_count = COALESCE((
+                            SELECT COUNT(*) FROM votes v WHERE v.candidate_id = candidates.id
+                        ), votes_count);
+                    """)
+                    cursor.execute("ALTER TABLE votes DROP COLUMN IF EXISTS candidate_id;")
             except Exception:
                 pass
         else:
@@ -137,34 +161,62 @@ def init_db():
                 pass
 
             try:
-                cursor.execute("PRAGMA table_info(votes);")
-                vote_cols = [r[1] if isinstance(r, (list, tuple)) else r["name"] for r in cursor.fetchall()]
-                if "position" not in vote_cols:
-                    cursor.execute("ALTER TABLE votes ADD COLUMN position TEXT DEFAULT 'President';")
-            except Exception:
-                pass
-
-            try:
                 cursor.execute("DROP TRIGGER IF EXISTS trigger_enforce_one_vote_per_club;")
             except Exception:
                 pass
 
             try:
                 cursor.execute("DROP INDEX IF EXISTS idx_votes_student_club;")
+                cursor.execute("DROP INDEX IF EXISTS idx_votes_candidate;")
+            except Exception:
+                pass
+
+            try:
+                cursor.execute("PRAGMA table_info(votes);")
+                vote_cols = [r[1] if isinstance(r, (list, tuple)) else r["name"] for r in cursor.fetchall()]
+                if "position" not in vote_cols:
+                    cursor.execute("ALTER TABLE votes ADD COLUMN position TEXT DEFAULT 'President';")
+                # One-time migration: preserve candidate tallies then drop votes.candidate_id for ballot secrecy
+                if "candidate_id" in vote_cols:
+                    cursor.execute("""
+                        UPDATE votes
+                        SET position = COALESCE(
+                            (SELECT c.position FROM candidates c WHERE c.id = votes.candidate_id),
+                            'President'
+                        )
+                        WHERE position IS NULL OR position = '';
+                    """)
+                    cursor.execute("""
+                        UPDATE candidates
+                        SET votes_count = COALESCE((
+                            SELECT COUNT(*) FROM votes v WHERE v.candidate_id = candidates.id
+                        ), votes_count);
+                    """)
+                    try:
+                        cursor.execute("ALTER TABLE votes DROP COLUMN candidate_id;")
+                    except Exception:
+                        cursor.execute("""
+                            CREATE TABLE votes_secret_tmp (
+                                id TEXT PRIMARY KEY,
+                                student_id TEXT NOT NULL,
+                                club_id TEXT NOT NULL,
+                                position TEXT NOT NULL DEFAULT 'President',
+                                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                            );
+                        """)
+                        cursor.execute("""
+                            INSERT INTO votes_secret_tmp (id, student_id, club_id, position, created_at)
+                            SELECT id, student_id, club_id, COALESCE(position, 'President'), created_at FROM votes;
+                        """)
+                        cursor.execute("DROP TABLE votes;")
+                        cursor.execute("ALTER TABLE votes_secret_tmp RENAME TO votes;")
             except Exception:
                 pass
 
         # Backfill any null positions on existing data
         try:
             cursor.execute("UPDATE candidates SET position = 'President' WHERE position IS NULL OR position = '';")
-            cursor.execute("""
-                UPDATE votes
-                SET position = COALESCE(
-                    (SELECT c.position FROM candidates c WHERE c.id = votes.candidate_id),
-                    'President'
-                )
-                WHERE position IS NULL OR position = '';
-            """)
+            cursor.execute("UPDATE votes SET position = 'President' WHERE position IS NULL OR position = '';")
             
             # Backfill default student portrait URLs & manifestos for candidates without them
             cursor.execute("SELECT id, student_id, position FROM candidates WHERE image_url IS NULL OR image_url = '';")
@@ -198,7 +250,6 @@ def init_db():
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_candidates_position ON candidates(position);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_student ON votes(student_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_club ON votes(club_id);")
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_candidate ON votes(candidate_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_votes_position ON votes(position);")
         cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_votes_student_club_position ON votes(student_id, club_id, position);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_students_campus ON students(campus);")
@@ -211,18 +262,6 @@ def init_db():
 
         # Seed default data on fresh deployments (e.g. Render / Cloud)
         seed_initial_data(conn)
-
-        # Auto-reconcile and heal candidate vote banks with real immutable votes audit table
-        try:
-            cursor.execute("""
-                UPDATE candidates
-                SET votes_count = COALESCE((
-                    SELECT COUNT(*) FROM votes v WHERE v.candidate_id = candidates.id
-                ), 0);
-            """)
-            conn.commit()
-        except Exception:
-            pass
 
         conn.commit()
 

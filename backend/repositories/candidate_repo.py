@@ -8,19 +8,10 @@ from repositories.club_repo import get_club_by_id
 def get_candidates_by_club(club_id: str, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
     """
     Fetch all candidates running in a specific club election with candidate student details.
-    Vote count is dynamically computed from the votes audit records to ensure 100% integrity.
-    Supports optional min_age_seconds delay for public/superadmin portals.
+    Reads aggregate tally from candidates.votes_count to preserve strict ballot secrecy.
     """
     with get_db() as conn:
-        if min_age_seconds > 0:
-            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
-            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id))) AND v.created_at <= ?"
-            params = [cutoff, club_id]
-        else:
-            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id)))"
-            params = [club_id]
-
-        rows = conn.execute(f"""
+        rows = conn.execute("""
             SELECT 
                 c.id,
                 c.student_id,
@@ -32,7 +23,7 @@ def get_candidates_by_club(club_id: str, min_age_seconds: int = 0) -> List[Dict[
                 cl.name AS club_name,
                 cl.campus AS club_campus,
                 COALESCE(c.position, 'President') AS position,
-                COALESCE(({vote_subquery}), 0) AS votes_count,
+                COALESCE(c.votes_count, 0) AS votes_count,
                 COALESCE(c.image_url, '') AS image_url,
                 COALESCE(c.manifesto, '') AS manifesto,
                 c.created_at
@@ -41,7 +32,7 @@ def get_candidates_by_club(club_id: str, min_age_seconds: int = 0) -> List[Dict[
             JOIN clubs cl ON c.club_id = cl.id
             WHERE c.club_id = ?
             ORDER BY c.position ASC, votes_count DESC, s.name ASC
-        """, params).fetchall()
+        """, (club_id,)).fetchall()
         return [dict(row) for row in rows]
 
 
@@ -50,15 +41,7 @@ def get_candidate_by_id(candidate_id: str, min_age_seconds: int = 0) -> Optional
     Fetch a single candidate with detailed information.
     """
     with get_db() as conn:
-        if min_age_seconds > 0:
-            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
-            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id AND v.created_at <= ?"
-            params = [cutoff, candidate_id]
-        else:
-            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE v.candidate_id = c.id"
-            params = [candidate_id]
-
-        row = conn.execute(f"""
+        row = conn.execute("""
             SELECT 
                 c.id,
                 c.student_id,
@@ -70,7 +53,7 @@ def get_candidate_by_id(candidate_id: str, min_age_seconds: int = 0) -> Optional
                 cl.name AS club_name,
                 cl.campus AS club_campus,
                 COALESCE(c.position, 'President') AS position,
-                COALESCE(({vote_subquery}), 0) AS votes_count,
+                COALESCE(c.votes_count, 0) AS votes_count,
                 COALESCE(c.image_url, '') AS image_url,
                 COALESCE(c.manifesto, '') AS manifesto,
                 c.created_at
@@ -78,7 +61,7 @@ def get_candidate_by_id(candidate_id: str, min_age_seconds: int = 0) -> Optional
             JOIN students s ON c.student_id = s.enrollment_id
             JOIN clubs cl ON c.club_id = cl.id
             WHERE c.id = ?
-        """, params).fetchone()
+        """, (candidate_id,)).fetchone()
         return dict(row) if row else None
 
 
@@ -155,18 +138,11 @@ def update_candidate(
 def get_all_candidates(campus: Optional[str] = None, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
     """
     Fetch all candidates across clubs and campuses with their current vote counts.
-    Supports optional min_age_seconds delay for public/superadmin portals.
+    Reads aggregate tally from candidates.votes_count to preserve strict ballot secrecy.
     """
     with get_db() as conn:
         params = []
-        if min_age_seconds > 0:
-            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
-            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id))) AND v.created_at <= ?"
-            params.append(cutoff)
-        else:
-            vote_subquery = "SELECT COUNT(*) FROM votes v WHERE (v.candidate_id = c.id OR LOWER(TRIM(v.candidate_id)) = LOWER(TRIM(c.student_id)))"
-
-        query = f"""
+        query = """
             SELECT 
                 c.id,
                 c.student_id,
@@ -178,7 +154,7 @@ def get_all_candidates(campus: Optional[str] = None, min_age_seconds: int = 0) -
                 cl.name AS club_name,
                 cl.campus AS club_campus,
                 COALESCE(c.position, 'President') AS position,
-                COALESCE(({vote_subquery}), 0) AS votes_count,
+                COALESCE(c.votes_count, 0) AS votes_count,
                 COALESCE(c.image_url, '') AS image_url,
                 COALESCE(c.manifesto, '') AS manifesto,
                 c.created_at

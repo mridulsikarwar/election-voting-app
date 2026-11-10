@@ -200,7 +200,7 @@ def delete_admin_account(admin_id: str):
 @router.get("/voter-turnouts")
 def list_voter_turnouts(campus: Optional[str] = Query(None, description="Optional campus filter")):
     """
-    List all recorded voter turnouts including voter identity and candidate voted for (with 15s delay).
+    List anonymized voter participation records (never exposes which candidate a voter chose).
     """
     try:
         turnouts = db.get_voters_turnout_records(campus=campus, min_age_seconds=0)
@@ -219,9 +219,8 @@ def reset_voter_votes_endpoint(
     club_id: Optional[str] = Query(None, description="Optional club ID filter")
 ):
     """
-    Reset/revoke all votes (or for a specific club) cast by a voter.
-    Crucially decrements the candidate vote bank for each vote removed,
-    allowing the voter to cast a fresh ballot.
+    Reset/revoke voter participation records (or for a specific club) so the voter can re-vote,
+    preserving strict ballot secrecy.
     """
     try:
         result = db.reset_voter_votes(student_identifier=student_id, club_id=club_id)
@@ -237,8 +236,7 @@ def reset_voter_votes_endpoint(
 @router.post("/votes/{vote_id}/reset")
 def reset_single_vote_endpoint(vote_id: str):
     """
-    Reset a specific ballot vote by receipt ID.
-    Decrements the corresponding candidate vote bank and deletes the vote.
+    Reset a specific voter participation record by receipt ID so the voter can re-vote.
     """
     try:
         result = db.reset_vote_by_id(vote_id)
