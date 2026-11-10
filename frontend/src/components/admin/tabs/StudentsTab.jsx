@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { PlusCircle, Trash2, Search, MapPin } from 'lucide-react';
+
+const PAGE_STEP = 200;
 
 export default function StudentsTab({
   students = [],
@@ -10,6 +12,12 @@ export default function StudentsTab({
   onClearStudents,
   onDeleteStudent
 }) {
+  const [displayLimit, setDisplayLimit] = useState(PAGE_STEP);
+
+  useEffect(() => {
+    setDisplayLimit(PAGE_STEP);
+  }, [studentSearch]);
+
   const filteredStudents = students.filter(s => {
     const q = studentSearch.toLowerCase();
     return s.name.toLowerCase().includes(q) || 
@@ -17,6 +25,8 @@ export default function StudentsTab({
            (s.email && s.email.toLowerCase().includes(q)) || 
            s.campus.toLowerCase().includes(q);
   });
+
+  const visibleStudents = filteredStudents.slice(0, displayLimit);
 
   return (
     <div className="clean-card">
@@ -71,8 +81,8 @@ export default function StudentsTab({
             </tr>
           </thead>
           <tbody>
-            {filteredStudents.length > 0 ? (
-              filteredStudents.map(s => (
+            {visibleStudents.length > 0 ? (
+              visibleStudents.map(s => (
                 <tr key={s.enrollment_id}>
                   <td><strong>{s.enrollment_id}</strong></td>
                   <td>{s.name}</td>
@@ -105,6 +115,24 @@ export default function StudentsTab({
           </tbody>
         </table>
       </div>
+
+      {filteredStudents.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '0.85rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+          <span>
+            Showing <strong>{visibleStudents.length}</strong> of <strong>{filteredStudents.length}</strong> matching students
+          </span>
+          {visibleStudents.length < filteredStudents.length && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ fontSize: '0.8rem', padding: '4px 12px' }}
+              onClick={() => setDisplayLimit(prev => prev + PAGE_STEP)}
+            >
+              Show More (+{Math.min(PAGE_STEP, filteredStudents.length - visibleStudents.length)})
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

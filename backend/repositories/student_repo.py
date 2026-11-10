@@ -102,41 +102,128 @@ def add_student(enrollment_id: str, name: str, email: Optional[str] = None,
     return get_student_by_id(enrollment_id)
 
 
+def _normalize_campus_cached(raw_campus: str, db_campuses: List[Dict[str, Any]], cache: Dict[str, str], default_campus: str = "Bengaluru Campus") -> str:
+    if not raw_campus:
+        return default_campus
+    key = raw_campus.strip().lower()
+    if key in cache:
+        return cache[key]
+
+    raw_clean = key.replace("campus", "").replace("center", "").strip()
+    for c in db_campuses:
+        c_name = c["name"]
+        c_clean = c_name.lower().replace("campus", "").replace("center", "").strip()
+        c_code = (c.get("code") or "").lower()
+        if key == c_name.lower() or key == c_code:
+            cache[key] = c_name
+            return c_name
+        if raw_clean and (raw_clean == c_clean or raw_clean in c_clean or c_clean in raw_clean):
+            cache[key] = c_name
+            return c_name
+
+    resolved = None
+    if "bengaluru" in key or "bangalore" in key or key == "blr":
+        resolved = "Bengaluru Campus"
+    elif "noida" in key or key == "noi":
+        resolved = "Noida Campus"
+    elif "lucknow" in key or key == "lko":
+        resolved = "Lucknow Campus"
+    elif "pune" in key or key == "pun":
+        resolved = "Pune Campus"
+    elif "patna" in key or key in ("pat", "pta"):
+        resolved = "Patna Campus"
+    elif "delhi" in key or key in ("dli", "del"):
+        resolved = "Delhi Campus"
+    elif "indore" in key or key == "ind":
+        resolved = "Indore Campus"
+    elif not key.endswith("campus"):
+        resolved = f"{raw_campus.strip()} Campus"
+    else:
+        resolved = raw_campus.strip()
+
+    cache[key] = resolved
+    return resolved
+
+
 def bulk_add_students(students_data: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
-    Bulk insert or update a list of students in a single transaction.
+    Bulk insert or update thousands of students in fast chunked multi-row upserts (250 rows/statement)
+    using a single pooled DB connection and cached campus lookup.
     """
     successful = 0
     errors = []
-    
+    chunk_size = 250
+
     with get_db() as conn:
+        campus_rows = [dict(r) for r in conn.execute("SELECT name, code FROM campuses").fetchall()]
+        campus_cache: Dict[str, str] = {}
+
+        # Deduplicate in-memory by enrollment_id (latest wins) so multi-row ON CONFLICT never collides
+        deduped_by_id: Dict[str, tuple] = {}
         for idx, item in enumerate(students_data, 1):
             enrollment_id = str(item.get("enrollment_id") or item.get("Enrollment ID") or "").strip()
             name = str(item.get("name") or item.get("Name") or "").strip()
             email = str(item.get("email") or item.get("Student Campus email") or item.get("Email") or "").strip() or None
             department = str(item.get("department") or item.get("School") or item.get("Department") or "").strip() or None
             raw_campus = str(item.get("campus") or item.get("Center") or item.get("Campus") or "").strip()
-            campus = normalize_campus_name(raw_campus)
-            
+
             if not enrollment_id or not name:
                 errors.append(f"Row {idx}: Missing Enrollment ID or Name.")
                 continue
-                
+
+            campus = _normalize_campus_cached(raw_campus, campus_rows, campus_cache)
+            deduped_by_id[enrollment_id.lower()] = (idx, enrollment_id, name, email, department, campus)
+
+        valid_rows = list(deduped_by_id.values())
+
+        for start in range(0, len(valid_rows), chunk_size):
+            chunk = valid_rows[start:start + chunk_size]
+            placeholders = ", ".join(["(?, ?, ?, ?, ?)"] * len(chunk))
+            flat_params = []
+            for _, enrollment_id, name, email, department, campus in chunk:
+                flat_params.extend([enrollment_id, name, email, department, campus])
+
+            upsert_tail = """
+                ON CONFLICT(enrollment_id) DO UPDATE SET
+                    name = excluded.name,
+                    email = excluded.email,
+                    department = excluded.department,
+                    campus = excluded.campus
+            """
             try:
-                conn.execute("""
+                conn.execute("SAVEPOINT bulk_chunk_sp;")
+                conn.execute(f"""
                     INSERT INTO students (enrollment_id, name, email, department, campus)
-                    VALUES (?, ?, ?, ?, ?)
-                    ON CONFLICT(enrollment_id) DO UPDATE SET
-                        name = excluded.name,
-                        email = excluded.email,
-                        department = excluded.department,
-                        campus = excluded.campus
-                """, (enrollment_id, name, email, department, campus))
-                successful += 1
-            except Exception as e:
-                errors.append(f"Row {idx} ({enrollment_id}): {str(e)}")
+                    VALUES {placeholders}
+                    {upsert_tail}
+                """, flat_params)
+                conn.execute("RELEASE SAVEPOINT bulk_chunk_sp;")
+                successful += len(chunk)
+            except Exception:
+                # Fallback to per-row savepoint only for the failing chunk so valid rows still commit
+                conn.execute("ROLLBACK TO SAVEPOINT bulk_chunk_sp;")
+                conn.execute("RELEASE SAVEPOINT bulk_chunk_sp;")
+                for idx, enrollment_id, name, email, department, campus in chunk:
+                    try:
+                        conn.execute("SAVEPOINT bulk_row_sp;")
+                        conn.execute("""
+                            INSERT INTO students (enrollment_id, name, email, department, campus)
+                            VALUES (?, ?, ?, ?, ?)
+                            ON CONFLICT(enrollment_id) DO UPDATE SET
+                                name = excluded.name,
+                                email = excluded.email,
+                                department = excluded.department,
+                                campus = excluded.campus
+                        """, (enrollment_id, name, email, department, campus))
+                        conn.execute("RELEASE SAVEPOINT bulk_row_sp;")
+                        successful += 1
+                    except Exception as row_err:
+                        conn.execute("ROLLBACK TO SAVEPOINT bulk_row_sp;")
+                        conn.execute("RELEASE SAVEPOINT bulk_row_sp;")
+                        errors.append(f"Row {idx} ({enrollment_id}): {str(row_err)}")
+
         conn.commit()
-        
+
     return {
         "total_processed": len(students_data),
         "successful_records": successful,

@@ -35,6 +35,9 @@ export function normalizeCampus(raw, defaultCampus = 'Bengaluru Campus') {
   if (lower.includes('noida') || lower === 'noi') return 'Noida Campus';
   if (lower.includes('lucknow') || lower === 'lko') return 'Lucknow Campus';
   if (lower.includes('pune') || lower === 'pun') return 'Pune Campus';
+  if (lower.includes('patna') || lower === 'pat' || lower === 'pta') return 'Patna Campus';
+  if (lower.includes('delhi') || lower === 'dli' || lower === 'del') return 'Delhi Campus';
+  if (lower.includes('indore') || lower === 'ind') return 'Indore Campus';
   return raw.trim();
 }
 

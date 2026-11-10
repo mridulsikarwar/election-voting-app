@@ -390,14 +390,26 @@ export default function AdminPortal({
   const handleBulkUpload = async (students) => {
     setLoading(true);
     try {
-      const data = await adminApi.bulkUploadStudents(students);
-      if (data.success) {
-        triggerAlert('success', `✓ ${data.message}`);
-        setShowBulkUploadModal(false);
-        fetchDashboardData();
-      } else {
-        triggerAlert('error', data.detail || 'Failed to process bulk upload.');
+      const CHUNK_SIZE = 1000;
+      let totalSuccess = 0;
+      let allErrors = [];
+      for (let i = 0; i < students.length; i += CHUNK_SIZE) {
+        const chunk = students.slice(i, i + CHUNK_SIZE);
+        const data = await adminApi.bulkUploadStudents(chunk);
+        if (!data.success) {
+          triggerAlert('error', data.detail || 'Failed to process bulk upload.');
+          return;
+        }
+        totalSuccess += data.details?.successful_records ?? chunk.length;
+        if (data.details?.errors?.length) {
+          allErrors = allErrors.concat(data.details.errors);
+        }
       }
+
+      const errorNote = allErrors.length > 0 ? ` (${allErrors.length} rows skipped)` : '';
+      triggerAlert('success', `✓ Successfully registered/updated ${totalSuccess} of ${students.length} students.${errorNote}`);
+      setShowBulkUploadModal(false);
+      fetchDashboardData();
     } catch (err) {
       triggerAlert('error', err.message || 'Network error during bulk student upload.');
     } finally {
