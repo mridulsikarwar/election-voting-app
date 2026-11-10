@@ -32,6 +32,8 @@ export default function VoterPortal({
 
   // Review confirmation modal
   const [showReviewModal, setShowReviewModal] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const isSubmittingRef = useRef(false);
 
   // Active candidate for manifesto & details view
   const [activeDetailCandidate, setActiveDetailCandidate] = useState(null);
@@ -67,27 +69,45 @@ export default function VoterPortal({
     return () => clearInterval(interval);
   }, []);
 
+  const refreshCampusBallot = async () => {
+    if (!studentProfile) return null;
+    try {
+      const identifier = studentProfile.email || studentProfile.enrollment_id;
+      const data = await voterApi.getCampusBallot(identifier);
+      if (data && typeof data.is_voting_active !== 'undefined') {
+        setIsVotingActive(data.is_voting_active !== false && data.is_voting_active !== 0);
+      }
+      if (data && data.ballot_clubs) {
+        setBallotClubs(data.ballot_clubs);
+        // Remove any local selections for offices already recorded on the server
+        setSelections(prev => {
+          const next = { ...prev };
+          let changed = false;
+          for (const club of data.ballot_clubs) {
+            if (club.has_voted_president && next[`${club.id}__President`]) {
+              delete next[`${club.id}__President`];
+              changed = true;
+            }
+            if (club.has_voted_vice_president && next[`${club.id}__Vice President`]) {
+              delete next[`${club.id}__Vice President`];
+              changed = true;
+            }
+          }
+          return changed ? next : prev;
+        });
+      }
+      return data;
+    } catch {
+      return null;
+    }
+  };
+
   // Real-time polling of campus ballot status (Start/Stop voting sync)
   useEffect(() => {
     if (currentStep !== 2 || !studentProfile) return;
 
-    const checkCampusVotingStatus = async () => {
-      try {
-        const identifier = studentProfile.email || studentProfile.enrollment_id;
-        const data = await voterApi.getCampusBallot(identifier);
-        if (data && typeof data.is_voting_active !== 'undefined') {
-          setIsVotingActive(data.is_voting_active !== false && data.is_voting_active !== 0);
-        }
-        if (data && data.ballot_clubs) {
-          setBallotClubs(data.ballot_clubs);
-        }
-      } catch {
-        // Silently skip transient polling errors
-      }
-    };
-
-    checkCampusVotingStatus();
-    const interval = setInterval(checkCampusVotingStatus, 3000);
+    refreshCampusBallot();
+    const interval = setInterval(refreshCampusBallot, 3000);
     return () => clearInterval(interval);
   }, [currentStep, studentProfile]);
 
@@ -227,6 +247,8 @@ export default function VoterPortal({
 
   // Submit all votes atomically
   const handleConfirmAndCastVotes = async () => {
+    if (isSubmittingRef.current || loading) return;
+
     if (!isVotingActive) {
       setErrorMsg(`Voting is currently stopped for ${studentProfile?.campus || 'your campus'}. Submission is disabled.`);
       setShowReviewModal(false);
@@ -248,8 +270,10 @@ export default function VoterPortal({
       };
     });
 
+    isSubmittingRef.current = true;
     setLoading(true);
     setErrorMsg('');
+    setReviewError('');
     try {
       const data = await voterApi.castMultiVote({
         email: studentProfile.email || voterEmail,
@@ -258,19 +282,32 @@ export default function VoterPortal({
       });
 
       if (!data.success) {
-        setErrorMsg(data.detail || 'Failed to submit ballot.');
-        setShowReviewModal(false);
-        setLoading(false);
+        const msg = data.detail || 'Failed to submit ballot.';
+        setReviewError(msg);
+        setErrorMsg(msg);
         return;
       }
 
+      setSelections({});
       setReceiptData(data.receipt);
       setShowReviewModal(false);
+      setReviewError('');
       setCurrentStep(3);
       fetchGlobalMetrics();
     } catch (err) {
-      setErrorMsg(err.message || 'Network error while recording ballot transaction.');
+      const errMsg = err.message || 'Network error while recording ballot transaction.';
+      const isDuplicate = err.status === 409 || errMsg.includes('DUPLICATE_VOTE');
+      if (isDuplicate) {
+        await refreshCampusBallot();
+        setShowReviewModal(false);
+        setReviewError('');
+        setSuccessMsg('✓ Your vote has already been recorded for this ballot.');
+      } else {
+        setReviewError(errMsg);
+        setErrorMsg(errMsg);
+      }
     } finally {
+      isSubmittingRef.current = false;
       setLoading(false);
     }
   };
@@ -371,7 +408,7 @@ export default function VoterPortal({
             loading={loading}
             isVotingActive={isVotingActive}
             onClear={() => setSelections({})}
-            onReview={() => setShowReviewModal(true)}
+            onReview={() => { setReviewError(''); setShowReviewModal(true); }}
           />
 
           {/* Candidate Profile & Manifesto Details Modal */}
@@ -391,7 +428,8 @@ export default function VoterPortal({
             ballotClubs={ballotClubs}
             selections={selections}
             loading={loading}
-            onClose={() => setShowReviewModal(false)}
+            errorMsg={reviewError}
+            onClose={() => { setReviewError(''); setShowReviewModal(false); }}
             onConfirm={handleConfirmAndCastVotes}
           />
         </div>

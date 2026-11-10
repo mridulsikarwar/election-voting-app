@@ -132,9 +132,10 @@ class PostgresConnection:
     def close(self):
         if not self._is_closed:
             self._is_closed = True
+            is_dead = bool(getattr(self._conn, "closed", 0))
             if self._pool:
                 try:
-                    self._pool.putconn(self._conn)
+                    self._pool.putconn(self._conn, close=is_dead)
                 except Exception:
                     pass
             else:
@@ -197,6 +198,19 @@ def get_db():
                 db_url = db_url.replace("postgres://", "postgresql://", 1)
             pool = get_postgres_pool(db_url)
             raw_conn = pool.getconn()
+            # Validate pooled connection in case Neon/cloud closed an idle socket
+            try:
+                if getattr(raw_conn, "closed", 0):
+                    raise RuntimeError("Closed pooled connection")
+                with raw_conn.cursor() as ping_cur:
+                    ping_cur.execute("SELECT 1")
+                raw_conn.rollback()
+            except Exception:
+                try:
+                    pool.putconn(raw_conn, close=True)
+                except Exception:
+                    pass
+                raw_conn = pool.getconn()
             return PostgresConnection(raw_conn, pool=pool)
         except Exception as e:
             print(f"[DATABASE] PostgreSQL pool lease failed ({e}). Falling back to SQLite.")

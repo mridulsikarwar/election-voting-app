@@ -8,13 +8,14 @@ export default function VoteReviewModal({
   ballotClubs,
   selections,
   loading,
+  errorMsg = '',
   onClose,
   onConfirm
 }) {
   if (!isOpen || !studentProfile) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} maxWidth="580px">
+    <Modal isOpen={isOpen} onClose={loading ? undefined : onClose} maxWidth="580px">
       <div style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
         <div style={{ width: '52px', height: '52px', background: 'var(--primary-light)', border: '1px solid var(--primary-border)', borderRadius: '50%', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px' }}>
           <Vote size={26} />
@@ -99,6 +100,21 @@ export default function VoteReviewModal({
           })}
         </div>
       </div>
+
+      {errorMsg && (
+        <div style={{
+          background: '#fef2f2',
+          border: '1px solid #fecaca',
+          color: '#b91c1c',
+          padding: '0.75rem 1rem',
+          borderRadius: 'var(--radius-sm)',
+          fontSize: '0.85rem',
+          fontWeight: 600,
+          marginBottom: '1rem'
+        }}>
+          ⚠️ {errorMsg}
+        </div>
+      )}
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
         <button 

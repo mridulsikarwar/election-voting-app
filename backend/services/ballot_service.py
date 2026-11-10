@@ -37,6 +37,7 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
     for c in all_candidates:
         candidates_by_club[c["club_id"]].append({
             "id": c["id"],
+            "club_id": c["club_id"],
             "student_id": c["student_id"],
             "name": c["student_name"],
             "email": c["student_email"],

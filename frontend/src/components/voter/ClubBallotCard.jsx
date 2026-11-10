@@ -160,7 +160,7 @@ export default function ClubBallotCard({
               {presCandidates.map(candidate => (
                 <CandidateCard
                   key={candidate.id}
-                  candidate={{ ...candidate, club_name: club.name }}
+                  candidate={{ ...candidate, club_id: club.id, club_name: club.name }}
                   isSelected={selectedPresidentId === candidate.id}
                   onSelect={() => onSelectCandidate(club.id, 'President', candidate.id)}
                   onViewDetails={onViewDetails}
@@ -223,7 +223,7 @@ export default function ClubBallotCard({
               {vpCandidates.map(candidate => (
                 <CandidateCard
                   key={candidate.id}
-                  candidate={{ ...candidate, club_name: club.name }}
+                  candidate={{ ...candidate, club_id: club.id, club_name: club.name }}
                   isSelected={selectedVicePresidentId === candidate.id}
                   onSelect={() => onSelectCandidate(club.id, 'Vice President', candidate.id)}
                   onViewDetails={onViewDetails}
