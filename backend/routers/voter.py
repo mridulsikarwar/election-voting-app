@@ -1,3 +1,5 @@
+import time
+import threading
 from typing import Optional
 from fastapi import APIRouter, HTTPException, status, Query
 
@@ -12,6 +14,10 @@ from services.google_auth_service import verify_google_id_token
 from services.ballot_service import build_student_ballot_payload
 
 router = APIRouter(prefix="/api/voter", tags=["Voter"])
+
+_CLUBS_CACHE = {}
+_CLUBS_CACHE_LOCK = threading.Lock()
+_CLUBS_CACHE_TTL = 4.0
 
 
 # ============================================================================
@@ -76,8 +82,15 @@ def get_campus_ballot(identifier: str = Query(..., description="Student Email or
 def get_voter_clubs(campus: Optional[str] = None):
     """
     Fetch active election clubs with candidate lists and real-time live turnout metrics, optionally filtered by campus.
-    Optimized to avoid N+1 database queries.
+    Uses a short 4s TTL in-memory cache so concurrent voters don't flood the DB pool.
     """
+    cache_key = (campus or "__all__").strip().lower()
+    now_ts = time.monotonic()
+    with _CLUBS_CACHE_LOCK:
+        cached = _CLUBS_CACHE.get(cache_key)
+        if cached and (now_ts - cached[0]) < _CLUBS_CACHE_TTL:
+            return cached[1]
+
     try:
         from collections import defaultdict
         clubs = db.get_clubs(active_only=True, campus=campus)
@@ -113,12 +126,15 @@ def get_voter_clubs(campus: Optional[str] = None):
                 "candidates": club_cands
             })
 
-        return {
+        payload = {
             "success": True,
             "campus_filter": campus,
             "total_votes_cast": total_votes,
             "clubs": results
         }
+        with _CLUBS_CACHE_LOCK:
+            _CLUBS_CACHE[cache_key] = (time.monotonic(), payload)
+        return payload
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

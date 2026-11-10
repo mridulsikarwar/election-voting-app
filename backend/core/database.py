@@ -2,6 +2,7 @@ import os
 import re
 import time
 import sqlite3
+import threading
 from typing import Any, List, Optional
 from config import DB_PATH
 
@@ -18,6 +19,9 @@ except ImportError:
 _POSTGRES_POOL = None
 _CONN_LAST_USED = {}
 _IDLE_PING_SECONDS = 30.0
+_POOL_MAXCONN = 25
+_POOL_WAIT_TIMEOUT = 15.0
+_POOL_SEMAPHORE = threading.BoundedSemaphore(_POOL_MAXCONN)
 
 
 def get_postgres_pool(db_url: str):
@@ -25,8 +29,9 @@ def get_postgres_pool(db_url: str):
     if _POSTGRES_POOL is None:
         _POSTGRES_POOL = psycopg2.pool.ThreadedConnectionPool(
             minconn=1,
-            maxconn=15,
-            dsn=db_url
+            maxconn=_POOL_MAXCONN,
+            dsn=db_url,
+            connect_timeout=10
         )
     return _POSTGRES_POOL
 
@@ -117,11 +122,12 @@ class PostgresCursor:
 class PostgresConnection:
     """
     Wrapper around a psycopg2 connection providing an SQLite-compatible interface.
-    Reuses connections via ThreadedConnectionPool.
+    Reuses connections via ThreadedConnectionPool and releases semaphore permits on close.
     """
-    def __init__(self, conn, pool=None):
+    def __init__(self, conn, pool=None, semaphore=None):
         self._conn = conn
         self._pool = pool
+        self._semaphore = semaphore
         self._is_closed = False
 
     def cursor(self) -> PostgresCursor:
@@ -157,16 +163,23 @@ class PostgresConnection:
                 _CONN_LAST_USED.pop(id(self._conn), None)
             else:
                 _CONN_LAST_USED[id(self._conn)] = time.monotonic()
-            if self._pool:
-                try:
-                    self._pool.putconn(self._conn, close=is_dead)
-                except Exception:
-                    pass
-            else:
-                try:
-                    self._conn.close()
-                except Exception:
-                    pass
+            try:
+                if self._pool:
+                    try:
+                        self._pool.putconn(self._conn, close=is_dead)
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        self._conn.close()
+                    except Exception:
+                        pass
+            finally:
+                if self._semaphore is not None:
+                    try:
+                        self._semaphore.release()
+                    except Exception:
+                        pass
 
     def __enter__(self):
         return self
@@ -211,15 +224,22 @@ def adapt_sql_for_postgres(sql: str) -> str:
 def get_db():
     """
     Returns a unified database connection:
-    - If DATABASE_URL is set: leases a pooled connection from ThreadedConnectionPool.
-    - Otherwise: falls back safely to local SQLite database with WAL mode.
+    - If DATABASE_URL is set: waits cleanly on a bounded semaphore queue and leases a pooled PostgreSQL connection.
+      Never falls back silently to local SQLite when DATABASE_URL is configured.
+    - Otherwise: uses local SQLite database with WAL mode and busy timeout.
     """
     current_db_url = os.getenv("DATABASE_URL")
     if current_db_url and current_db_url.strip().startswith(("postgres://", "postgresql://")):
+        db_url = current_db_url.strip()
+        if db_url.startswith("postgres://"):
+            db_url = db_url.replace("postgres://", "postgresql://", 1)
+
+        if not _POOL_SEMAPHORE.acquire(timeout=_POOL_WAIT_TIMEOUT):
+            raise RuntimeError("Database connection queue is busy — please retry in a moment.")
+
+        raw_conn = None
+        pool = None
         try:
-            db_url = current_db_url.strip()
-            if db_url.startswith("postgres://"):
-                db_url = db_url.replace("postgres://", "postgresql://", 1)
             pool = get_postgres_pool(db_url)
             raw_conn = pool.getconn()
             now = time.monotonic()
@@ -241,13 +261,24 @@ def get_db():
                         pass
                     raw_conn = pool.getconn()
             _CONN_LAST_USED[id(raw_conn)] = now
-            return PostgresConnection(raw_conn, pool=pool)
-        except Exception as e:
-            print(f"[DATABASE] PostgreSQL pool lease failed ({e}). Falling back to SQLite.")
+            return PostgresConnection(raw_conn, pool=pool, semaphore=_POOL_SEMAPHORE)
+        except Exception:
+            if raw_conn is not None and pool is not None:
+                _CONN_LAST_USED.pop(id(raw_conn), None)
+                try:
+                    pool.putconn(raw_conn, close=True)
+                except Exception:
+                    pass
+            try:
+                _POOL_SEMAPHORE.release()
+            except Exception:
+                pass
+            raise
 
-    # SQLite fallback
-    conn = sqlite3.connect(DB_PATH)
+    # SQLite fallback (local development only)
+    conn = sqlite3.connect(DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA busy_timeout = 15000;")
     return conn

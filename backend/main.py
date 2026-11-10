@@ -25,9 +25,14 @@ uploads_dir = os.path.join(project_root, "data", "uploads")
 os.makedirs(uploads_dir, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=uploads_dir), name="uploads")
 
-# Register database startup schema check
+# Register database startup schema check & threadpool capacity
 @app.on_event("startup")
-def on_startup():
+async def on_startup():
+    try:
+        import anyio
+        anyio.to_thread.current_default_thread_limiter().total_tokens = 60
+    except Exception:
+        pass
     try:
         db.init_db()
     except Exception as e:

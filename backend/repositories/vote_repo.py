@@ -184,12 +184,18 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
                 "timestamp": now_iso
             })
 
-        conn.executemany("""
-            INSERT INTO votes (id, student_id, club_id, position, created_at)
-            VALUES (?, ?, ?, ?, ?)
-        """, vote_rows_to_insert)
+        try:
+            conn.executemany("""
+                INSERT INTO votes (id, student_id, club_id, position, created_at)
+                VALUES (?, ?, ?, ?, ?)
+            """, vote_rows_to_insert)
+        except Exception as insert_err:
+            err_lower = str(insert_err).lower()
+            if "unique" in err_lower or "duplicate" in err_lower:
+                raise ValueError("DUPLICATE_VOTE: You have already cast a ballot for one or more selected offices.")
+            raise
 
-        unique_inc_ids = list(dict.fromkeys(cand_ids_to_increment))
+        unique_inc_ids = sorted(set(cand_ids_to_increment))
         inc_placeholders = ", ".join(["?"] * len(unique_inc_ids))
         conn.execute(f"""
             UPDATE candidates
