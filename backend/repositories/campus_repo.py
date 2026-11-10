@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional, List, Dict, Any
 from core.database import get_db
+from core.voting_gate import set_campus_voting_state, sync_campus_voting_state
 
 
 def normalize_campus_name(raw_campus: Optional[str], default_campus: str = "Bengaluru Campus") -> str:
@@ -100,6 +101,7 @@ def get_campuses(active_only: bool = False) -> List[Dict[str, Any]]:
             c = dict(r)
             c["is_voting_active"] = c.get("is_voting_active", 1)
             c["voting_status"] = "active" if c["is_voting_active"] else "stopped"
+            sync_campus_voting_state(c["name"], bool(c["is_voting_active"] == 1))
             results.append(c)
         return results
 
@@ -127,6 +129,7 @@ def get_campus_by_id(campus_id: str) -> Optional[Dict[str, Any]]:
         res = dict(row)
         res["is_voting_active"] = int(res.get("is_voting_active", 1))
         res["voting_status"] = "active" if res["is_voting_active"] == 1 else "stopped"
+        sync_campus_voting_state(res["name"], res["is_voting_active"] == 1)
         return res
 
 
@@ -143,6 +146,7 @@ def add_campus(name: str, code: str, location: Optional[str] = None, description
             VALUES (?, ?, ?, ?, ?, 1, ?)
         """, (cid, clean_name, code.strip().upper(), location.strip() if location else None, description.strip() if description else None, 1 if is_voting_active else 0))
         conn.commit()
+    set_campus_voting_state(clean_name, bool(is_voting_active))
     ensure_campus_clubs(clean_name)
     return get_campus_by_id(cid)
 
@@ -177,13 +181,16 @@ def update_campus(campus_id: str, name: Optional[str] = None, code: Optional[str
             conn.execute("UPDATE clubs SET campus = ? WHERE LOWER(campus) = LOWER(?)", (new_name, old_name))
 
         conn.commit()
+    if is_voting_active is not None:
+        set_campus_voting_state(new_name, bool(new_voting))
     return get_campus_by_id(campus["id"])
 
 
 def toggle_campus_voting(campus_id_or_name: str, is_voting_active: Optional[int] = None) -> Optional[Dict[str, Any]]:
     """
     Start or stop voting for an individual campus.
-    If is_voting_active is None, toggles between active (1) and stopped (0).
+    Immediately updates the in-memory voting gate BEFORE committing to DB so any votes already
+    in the queue prior to this moment can finish, while new votes are blocked before entering the queue.
     """
     campus = get_campus_by_id(campus_id_or_name)
     if not campus:
@@ -195,9 +202,15 @@ def toggle_campus_voting(campus_id_or_name: str, is_voting_active: Optional[int]
     else:
         target_status = 0 if current_status == 1 else 1
 
-    with get_db() as conn:
-        conn.execute("UPDATE campuses SET is_voting_active = ? WHERE id = ?", (target_status, campus["id"]))
-        conn.commit()
+    # Flip gate immediately so requests arriving from this instant onward cannot enter the queue
+    set_campus_voting_state(campus["name"], target_status == 1)
+    try:
+        with get_db() as conn:
+            conn.execute("UPDATE campuses SET is_voting_active = ? WHERE id = ?", (target_status, campus["id"]))
+            conn.commit()
+    except Exception:
+        set_campus_voting_state(campus["name"], current_status == 1)
+        raise
 
     return get_campus_by_id(campus["id"])
 

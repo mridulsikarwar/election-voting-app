@@ -1,7 +1,14 @@
 import uuid
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict, Any
 from core.database import get_db
+from core.voting_gate import (
+    is_student_campus_stopped,
+    register_student_campus,
+    should_allow_queued_vote,
+    sync_campus_voting_state,
+)
 from repositories.student_repo import get_student_by_email_or_id
 from repositories.campus_repo import get_campus_by_id
 from repositories.club_repo import get_club_by_id
@@ -46,12 +53,20 @@ def has_student_voted_in_club(student_id: str, club_id: str, position: Optional[
 def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, str]]) -> Dict[str, Any]:
     """
     Atomically cast multiple club selections in one seamless submission using a single pooled DB connection.
-    Validates student, campus voting status, campus boundaries, and duplicate votes in batched queries.
+    Enforces pre-queue voting gate:
+      - Requests received AFTER Admin clicks Stop are rejected immediately before entering the DB queue.
+      - Requests already received & queued BEFORE Admin clicked Stop finish draining and are counted.
     """
+    request_received_at = time.monotonic()
+
     if not vote_selections or len(vote_selections) == 0:
         raise ValueError("NO_VOTES: No club candidate selections were provided.")
 
     ident_clean = student_identifier.strip()
+    stopped_campus = is_student_campus_stopped(ident_clean)
+    if stopped_campus:
+        raise ValueError(f"VOTING_STOPPED: Voting is currently stopped for '{stopped_campus}'. Please contact the election administrator to start voting.")
+
     now_utc = datetime.now(timezone.utc)
     now_db = now_utc.strftime("%Y-%m-%d %H:%M:%S")
     now_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -98,7 +113,12 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
             (student_campus, student_campus, student_campus)
         ).fetchone()
         campus_info = dict(campus_row) if campus_row else None
-        if not campus_info or campus_info.get("is_voting_active", 1) == 0:
+        register_student_campus(student_email, student_campus)
+        register_student_campus(student_enrollment, student_campus)
+
+        db_is_active = bool(campus_info and campus_info.get("is_voting_active", 1) == 1)
+        sync_campus_voting_state(student_campus, db_is_active)
+        if not campus_info or not should_allow_queued_vote(student_campus, db_is_active, request_received_at):
             raise ValueError(f"VOTING_STOPPED: Voting is currently stopped for '{student_campus}'. Please contact the election administrator to start voting.")
 
         # 3. Batch-fetch all selected candidates and clubs (2 queries instead of 2*N)

@@ -1,6 +1,7 @@
 from typing import Optional, Dict, Any
 from collections import defaultdict
 from core.database import get_db
+from core.voting_gate import register_student_campus, sync_campus_voting_state
 
 
 def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -105,6 +106,10 @@ def build_student_ballot_payload(student: Dict[str, Any], extra_profile: Optiona
     voted_club_ids = [c["id"] for c in clubs_ballot if c["has_voted"]]
     all_campus_voted = (len(campus_clubs) > 0 and all(c["has_voted"] for c in clubs_ballot))
     is_voting_active = bool(campus_info.get("is_voting_active", 1) == 1) if campus_info else False
+
+    register_student_campus(student.get("email"), student_campus)
+    register_student_campus(student.get("enrollment_id"), student_campus)
+    sync_campus_voting_state(student_campus, is_voting_active)
 
     return {
         "success": True,
