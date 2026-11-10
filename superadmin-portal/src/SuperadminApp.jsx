@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { superadminApi } from './api/superadminApi';
 import AlertBanner from './components/common/AlertBanner';
+import { formatTimestamp } from './utils/dateFormatter';
 
 const DEFAULT_CLIENT_ID = '374708726653-rl5217itnoic8sdm0ql2952ggqpn7qtv.apps.googleusercontent.com';
 
@@ -488,7 +489,7 @@ export default function SuperadminApp() {
                             </button>
                           </td>
                           <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            {admin.created_at ? new Date(admin.created_at).toLocaleDateString() : '—'}
+                            {formatTimestamp(admin.created_at, { dateOnly: true })}
                           </td>
                           <td style={{ textAlign: 'right' }}>
                             <button
@@ -590,7 +591,7 @@ export default function SuperadminApp() {
                             </span>
                           </td>
                           <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            {ticket.created_at ? new Date(ticket.created_at).toLocaleString() : '—'}
+                            {formatTimestamp(ticket.created_at)}
                           </td>
                           <td style={{ textAlign: 'right' }}>
                             <div style={{ display: 'inline-flex', gap: '4px' }}>
@@ -771,7 +772,7 @@ export default function SuperadminApp() {
                             </span>
                           </td>
                           <td style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            {v.voted_at || '—'}
+                            {formatTimestamp(v.voted_at)}
                           </td>
                           <td style={{ textAlign: 'right' }}>
                             <button

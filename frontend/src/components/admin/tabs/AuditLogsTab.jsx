@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search } from 'lucide-react';
+import { formatTimestamp } from '../../../utils/dateFormatter';
 
 export default function AuditLogsTab({
   voterLogs = [],
@@ -82,7 +83,7 @@ export default function AuditLogsTab({
                       {log.position === 'Vice President' ? 'Vice President' : 'President'}
                     </span>
                   </td>
-                  <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{log.voted_at}</td>
+                  <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{formatTimestamp(log.voted_at)}</td>
                 </tr>
               ))
             ) : (

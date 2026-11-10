@@ -1,11 +1,28 @@
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict, Any
 from core.database import get_db
 from repositories.student_repo import get_student_by_email_or_id
 from repositories.campus_repo import get_campus_by_id
 from repositories.club_repo import get_club_by_id
 from repositories.candidate_repo import get_candidate_by_id
+
+
+def _to_utc_iso(val: Any) -> Optional[str]:
+    """
+    Normalize DB timestamp (naive UTC datetime or 'YYYY-MM-DD HH:MM:SS' string) to ISO-8601 UTC ('...Z').
+    """
+    if val is None:
+        return None
+    if isinstance(val, datetime):
+        dt = val if val.tzinfo else val.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    s = str(val).strip()
+    if not s:
+        return None
+    if s.endswith("Z") or "+" in s[10:] or "-" in s[10:]:
+        return s
+    return s.replace(" ", "T") + "Z"
 
 
 def has_student_voted_in_club(student_id: str, club_id: str, position: Optional[str] = None) -> bool:
@@ -35,7 +52,9 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
         raise ValueError("NO_VOTES: No club candidate selections were provided.")
 
     ident_clean = student_identifier.strip()
-    now_iso = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    now_utc = datetime.now(timezone.utc)
+    now_db = now_utc.strftime("%Y-%m-%d %H:%M:%S")
+    now_iso = now_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # Pre-check payload structure before opening DB transaction
     candidate_ids = []
@@ -151,7 +170,7 @@ def cast_multi_votes(student_identifier: str, vote_selections: List[Dict[str, st
 
         for v in validated_votes:
             vote_id = f"VOTE-{ts_ms}-{uuid.uuid4().hex[:6].upper()}"
-            vote_rows_to_insert.append((vote_id, student_enrollment, v["club_id"], v["position"], now_iso))
+            vote_rows_to_insert.append((vote_id, student_enrollment, v["club_id"], v["position"], now_db))
             cand_ids_to_increment.append(v["candidate_id"])
             ballot_details.append({
                 "vote_id": vote_id,
@@ -277,7 +296,7 @@ def _fetch_anonymized_turnout(campus: Optional[str] = None, min_age_seconds: int
         params = []
         where_clauses = []
         if min_age_seconds > 0:
-            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
+            cutoff = (datetime.now(timezone.utc) - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
             where_clauses.append("v.created_at <= ?")
             params.append(cutoff)
 
@@ -306,7 +325,12 @@ def _fetch_anonymized_turnout(campus: Optional[str] = None, min_age_seconds: int
             query += " WHERE " + " AND ".join(where_clauses)
         query += " ORDER BY v.created_at DESC"
         rows = conn.execute(query, params).fetchall()
-        return [dict(row) for row in rows]
+        results = []
+        for row in rows:
+            item = dict(row)
+            item["voted_at"] = _to_utc_iso(item.get("voted_at"))
+            results.append(item)
+        return results
 
 
 def get_all_votes_with_details(campus: Optional[str] = None, min_age_seconds: int = 0) -> List[Dict[str, Any]]:
@@ -331,7 +355,7 @@ def get_total_votes_count(campus: Optional[str] = None, min_age_seconds: int = 0
         params = []
         where_clauses = []
         if min_age_seconds > 0:
-            cutoff = (datetime.now() - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
+            cutoff = (datetime.now(timezone.utc) - timedelta(seconds=min_age_seconds)).strftime("%Y-%m-%d %H:%M:%S")
             where_clauses.append("v.created_at <= ?")
             params.append(cutoff)
 

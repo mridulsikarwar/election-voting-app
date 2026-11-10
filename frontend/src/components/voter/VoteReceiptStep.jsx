@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, CheckCircle2 } from 'lucide-react';
 import Modal from '../common/Modal';
+import { formatTimestamp } from '../../utils/dateFormatter';
 
 export default function VoteReceiptStep({ receiptData, onSignOut }) {
   if (!receiptData) return null;
@@ -38,7 +39,7 @@ export default function VoteReceiptStep({ receiptData, onSignOut }) {
         </div>
         <div className="receipt-row">
           <span className="receipt-label">Timestamp:</span>
-          <span className="receipt-val">{receiptData.timestamp}</span>
+          <span className="receipt-val">{formatTimestamp(receiptData.timestamp)}</span>
         </div>
 
         {/* Individual Club Ballots Breakdown (Strictly Anonymized - No Candidate Name) */}
