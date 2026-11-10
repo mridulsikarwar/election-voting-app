@@ -206,16 +206,29 @@ export default function AdminPortal({
 
   const handleUpdateCampus = async (campusId, updateData) => {
     try {
+      const prevName = editingCampus?.name;
       const data = await adminApi.updateCampus(campusId, updateData);
       if (data.success) {
+        if (prevName && selectedCampusFilter && selectedCampusFilter.toLowerCase() === prevName.toLowerCase() && data.campus?.name) {
+          setSelectedCampusFilter(data.campus.name);
+        }
         triggerAlert('success', `✓ Campus '${data.campus.name}' updated successfully!`);
         setShowEditCampusModal(false);
-        fetchDashboardData();
+        await fetchDashboardData();
       } else {
-        triggerAlert('error', data.detail || 'Failed to update campus.');
+        const msg = data.detail || 'Failed to update campus.';
+        triggerAlert('error', msg);
+        throw new Error(msg);
       }
     } catch (err) {
+      if (err.status === 401 || err.status === 403) {
+        setShowEditCampusModal(false);
+        handleLogout();
+        setLoginError(err.message || 'Session expired. Please sign in with Google again.');
+        return;
+      }
       triggerAlert('error', err.message || 'Error updating campus.');
+      throw err;
     }
   };
 

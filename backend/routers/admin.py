@@ -135,7 +135,12 @@ def update_campus_endpoint(campus_id: str, req: UpdateCampusRequest):
             "message": f"Campus '{updated['name']}' updated successfully.",
             "campus": updated
         }
+    except HTTPException:
+        raise
     except Exception as e:
+        err_msg = str(e).lower()
+        if "unique constraint" in err_msg or "duplicate key" in err_msg:
+            raise HTTPException(status_code=409, detail="A campus with this name or code already exists.")
         raise HTTPException(status_code=500, detail=str(e))
 
 

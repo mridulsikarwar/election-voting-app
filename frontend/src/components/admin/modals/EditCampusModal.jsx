@@ -8,34 +8,51 @@ export default function EditCampusModal({ isOpen, onClose, campus, onUpdateCampu
   const [description, setDescription] = useState('');
   const [isActive, setIsActive] = useState(1);
   const [isVotingActive, setIsVotingActive] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState('');
 
   useEffect(() => {
-    if (campus) {
+    if (campus && isOpen) {
       setName(campus.name || '');
       setCode(campus.code || '');
       setLocation(campus.location || '');
       setDescription(campus.description || '');
       setIsActive(campus.is_active !== undefined ? campus.is_active : 1);
       setIsVotingActive(campus.is_voting_active !== undefined ? campus.is_voting_active : 1);
+      setModalError('');
+      setSaving(false);
     }
-  }, [campus]);
+  }, [campus, isOpen]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!campus) return;
-    onUpdateCampus(campus.id, {
-      name: name.trim(),
-      code: code.trim().toUpperCase(),
-      location: location.trim() || null,
-      description: description.trim() || null,
-      is_active: isActive ? 1 : 0,
-      is_voting_active: isVotingActive ? 1 : 0
-    });
+    if (!campus || saving) return;
+    setModalError('');
+    setSaving(true);
+    try {
+      await onUpdateCampus(campus.id, {
+        name: name.trim(),
+        code: code.trim().toUpperCase(),
+        location: location.trim(),
+        description: description.trim(),
+        is_active: isActive ? 1 : 0,
+        is_voting_active: isVotingActive ? 1 : 0
+      });
+    } catch (err) {
+      setModalError(err?.message || 'Failed to save campus changes. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="✏️ Edit Campus Details">
       <form onSubmit={handleSubmit}>
+        {modalError && (
+          <div className="alert alert-error" style={{ marginBottom: '1rem' }}>
+            <span>{modalError}</span>
+          </div>
+        )}
         <div className="form-group">
           <label className="form-label">Campus Name *</label>
           <input 
@@ -98,11 +115,11 @@ export default function EditCampusModal({ isOpen, onClose, campus, onUpdateCampu
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '1.5rem' }}>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
+          <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
             Cancel
           </button>
-          <button type="submit" className="btn btn-primary">
-            Save Changes
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? 'Saving...' : 'Save Changes'}
           </button>
         </div>
       </form>

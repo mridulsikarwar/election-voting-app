@@ -161,10 +161,10 @@ def update_campus(campus_id: str, name: Optional[str] = None, code: Optional[str
     if not campus:
         return None
     old_name = campus["name"]
-    new_name = name.strip() if name else campus["name"]
-    new_code = code.strip().upper() if code else campus["code"]
-    new_loc = location.strip() if location is not None else campus["location"]
-    new_desc = description.strip() if description is not None else campus["description"]
+    new_name = name.strip() if (name and name.strip()) else campus["name"]
+    new_code = code.strip().upper() if (code and code.strip()) else campus["code"]
+    new_loc = (location.strip() or None) if location is not None else campus["location"]
+    new_desc = (description.strip() or None) if description is not None else campus["description"]
     new_active = is_active if is_active is not None else campus["is_active"]
     new_voting = is_voting_active if is_voting_active is not None else campus.get("is_voting_active", 1)
 
@@ -181,7 +181,7 @@ def update_campus(campus_id: str, name: Optional[str] = None, code: Optional[str
             conn.execute("UPDATE clubs SET campus = ? WHERE LOWER(campus) = LOWER(?)", (new_name, old_name))
 
         conn.commit()
-    if is_voting_active is not None:
+    if is_voting_active is not None or new_name != old_name:
         set_campus_voting_state(new_name, bool(new_voting))
     return get_campus_by_id(campus["id"])
 
