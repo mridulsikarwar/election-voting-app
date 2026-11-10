@@ -217,31 +217,6 @@ def init_db():
         try:
             cursor.execute("UPDATE candidates SET position = 'President' WHERE position IS NULL OR position = '';")
             cursor.execute("UPDATE votes SET position = 'President' WHERE position IS NULL OR position = '';")
-            
-            # Backfill default student portrait URLs & manifestos for candidates without them
-            cursor.execute("SELECT id, student_id, position FROM candidates WHERE image_url IS NULL OR image_url = '';")
-            cands_to_update = cursor.fetchall()
-            sample_portraits = [
-                "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
-                "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&w=400&q=80",
-                "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
-                "https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=80",
-                "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80",
-                "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=400&q=80",
-                "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=400&q=80",
-                "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80"
-            ]
-            sample_manifestos = [
-                "Dedicated to fostering inclusive campus activities, expanding student mentorship programs, and driving transparent club governance.",
-                "Committed to organizing hands-on industry workshops, inter-college hackathons, and fostering technology-driven innovation across campus.",
-                "Advocating for student welfare, enhanced campus event participation, and collaborative cross-club initiatives for all departments.",
-                "Passionate about student leadership development, vibrant campus cultural events, and direct communication channels between members and leadership."
-            ]
-            for idx, c in enumerate(cands_to_update):
-                cid = c["id"] if isinstance(c, dict) else c[0]
-                img = sample_portraits[idx % len(sample_portraits)]
-                man = sample_manifestos[idx % len(sample_manifestos)]
-                cursor.execute("UPDATE candidates SET image_url = ?, manifesto = COALESCE(manifesto, ?) WHERE id = ?", (img, man, cid))
         except Exception:
             pass
 
@@ -291,12 +266,20 @@ def seed_initial_data(conn):
         return
 
     try:
+        # Only seed when the entire database is brand new (both campuses and admins are empty).
+        # Never re-seed if an admin intentionally cleared students or candidates.
+        cursor.execute("SELECT COUNT(*) AS count FROM campuses")
+        campuses_count = cursor.fetchone()["count"]
+        cursor.execute("SELECT COUNT(*) AS count FROM admins")
+        admins_count = cursor.fetchone()["count"]
+        if campuses_count > 0 or admins_count > 0:
+            return
+
         with open(seed_file, "r") as f:
             seed_data = json.load(f)
 
         # 1. Admins
-        cursor.execute("SELECT COUNT(*) AS count FROM admins")
-        if cursor.fetchone()["count"] == 0 and "admins" in seed_data:
+        if "admins" in seed_data:
             for a in seed_data["admins"]:
                 cursor.execute("""
                     INSERT OR IGNORE INTO admins (id, email, full_name, role, is_active)
@@ -304,8 +287,7 @@ def seed_initial_data(conn):
                 """, (a["id"], a["email"], a.get("full_name"), a.get("role", "admin"), a.get("is_active", 1)))
 
         # 2. Campuses
-        cursor.execute("SELECT COUNT(*) AS count FROM campuses")
-        if cursor.fetchone()["count"] == 0 and "campuses" in seed_data:
+        if "campuses" in seed_data:
             for c in seed_data["campuses"]:
                 cursor.execute("""
                     INSERT OR IGNORE INTO campuses (id, name, code, location, description, is_active, is_voting_active)
@@ -313,8 +295,7 @@ def seed_initial_data(conn):
                 """, (c["id"], c["name"], c["code"], c.get("location"), c.get("description"), c.get("is_active", 1), c.get("is_voting_active", 1)))
 
         # 3. Clubs
-        cursor.execute("SELECT COUNT(*) AS count FROM clubs")
-        if cursor.fetchone()["count"] == 0 and "clubs" in seed_data:
+        if "clubs" in seed_data:
             for cl in seed_data["clubs"]:
                 cursor.execute("""
                     INSERT OR IGNORE INTO clubs (id, name, campus, description, is_active)
@@ -322,8 +303,7 @@ def seed_initial_data(conn):
                 """, (cl["id"], cl["name"], cl["campus"], cl.get("description"), cl.get("is_active", 1)))
 
         # 4. Students
-        cursor.execute("SELECT COUNT(*) AS count FROM students")
-        if cursor.fetchone()["count"] == 0 and "students" in seed_data:
+        if "students" in seed_data:
             for s in seed_data["students"]:
                 cursor.execute("""
                     INSERT OR IGNORE INTO students (enrollment_id, name, email, department, campus)
@@ -331,8 +311,7 @@ def seed_initial_data(conn):
                 """, (s["enrollment_id"], s["name"], s["email"], s.get("department"), s["campus"]))
 
         # 5. Candidates
-        cursor.execute("SELECT COUNT(*) AS count FROM candidates")
-        if cursor.fetchone()["count"] == 0 and "candidates" in seed_data:
+        if "candidates" in seed_data:
             for cand in seed_data["candidates"]:
                 cursor.execute("""
                     INSERT OR IGNORE INTO candidates (id, student_id, club_id, position, votes_count)
