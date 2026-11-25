@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/((?!api|assets|favicon|vite).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
