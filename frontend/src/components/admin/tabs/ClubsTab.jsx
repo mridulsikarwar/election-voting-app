@@ -14,7 +14,7 @@ export default function ClubsTab({
     <div className="clean-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
         <div>
-          <h3 style={{ fontSize: '1.3rem' }}>🗳️ Election Clubs & Candidates</h3>
+          <h3 style={{ fontSize: '1.3rem' }}>Election Clubs & Candidates</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             Manage election clubs, toggle their active/connected status for campuses, or remove them.
           </p>
@@ -70,7 +70,7 @@ export default function ClubsTab({
                     </div>
                     
                     <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                      📍 Campus: <strong>{club.campus}</strong> • {club.description || 'General Club Election'}
+                      Campus: <strong>{club.campus}</strong> • {club.description || 'General Club Election'}
                     </div>
                   </div>
 
@@ -114,7 +114,7 @@ export default function ClubsTab({
                         {vpVotes} VP Votes
                       </span>
                       <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', background: '#ffffff', padding: '3px 9px', borderRadius: 'var(--radius-full)', border: '1px solid var(--border-subtle)' }}>
-                        🗳️ {club.votes_cast || 0} Total Ballots
+                        {club.votes_cast || 0} Total Ballots
                       </span>
                     </div>
                   </div>

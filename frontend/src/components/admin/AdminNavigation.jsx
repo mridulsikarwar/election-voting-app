@@ -19,35 +19,35 @@ export default function AdminNavigation({
           style={{ fontSize: '0.88rem', padding: '0.45rem 1rem' }}
           onClick={() => setAdminTab('overview')}
         >
-          📊 Live Overview
+          Live Overview
         </button>
         <button 
           className={`btn ${adminTab === 'campuses' ? 'btn-primary' : 'btn-secondary'}`}
           style={{ fontSize: '0.88rem', padding: '0.45rem 1rem' }}
           onClick={() => setAdminTab('campuses')}
         >
-          🏛️ Campuses ({totalCampuses})
+          Campuses ({totalCampuses})
         </button>
         <button 
           className={`btn ${adminTab === 'clubs' ? 'btn-primary' : 'btn-secondary'}`}
           style={{ fontSize: '0.88rem', padding: '0.45rem 1rem' }}
           onClick={() => setAdminTab('clubs')}
         >
-          🗳️ Clubs & Candidates
+          Clubs & Candidates
         </button>
         <button 
           className={`btn ${adminTab === 'students' ? 'btn-primary' : 'btn-secondary'}`}
           style={{ fontSize: '0.88rem', padding: '0.45rem 1rem' }}
           onClick={() => setAdminTab('students')}
         >
-          👥 Students Registry
+          Students Registry
         </button>
         <button 
           className={`btn ${adminTab === 'audit' ? 'btn-primary' : 'btn-secondary'}`}
           style={{ fontSize: '0.88rem', padding: '0.45rem 1rem' }}
           onClick={() => setAdminTab('audit')}
         >
-          🪪 Audit Logs ({totalLogs})
+          Audit Logs ({totalLogs})
         </button>
       </div>
 
@@ -61,7 +61,7 @@ export default function AdminNavigation({
             onChange={(e) => setSelectedCampusFilter(e.target.value)}
             style={{ width: 'auto', padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
           >
-            <option value="">🌐 All Campuses</option>
+            <option value="">All Campuses</option>
             {campuses.map(c => (
               <option key={c.id} value={c.name}>{c.name} ({c.code})</option>
             ))}
@@ -96,7 +96,7 @@ export default function AdminNavigation({
               }}
               title={isVotingActive ? "Click to Stop Voting for this campus" : "Click to Start Voting for this campus"}
             >
-              {isVotingActive ? '🔴 Stop Voting for ' + currentCampus.code : '🟢 Start Voting for ' + currentCampus.code}
+              {isVotingActive ? 'Stop Voting for ' + currentCampus.code : 'Start Voting for ' + currentCampus.code}
             </button>
           );
         })()}

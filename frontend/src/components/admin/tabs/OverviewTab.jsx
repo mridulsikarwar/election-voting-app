@@ -12,7 +12,7 @@ export default function OverviewTab({
     <div className="clean-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
         <div>
-          <h3 style={{ fontSize: '1.3rem' }}>📊 Live Leaderboard & Standings</h3>
+          <h3 style={{ fontSize: '1.3rem' }}>Live Leaderboard & Standings</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             Real-time vote tallies and candidate rankings by election club.
           </p>
@@ -52,7 +52,7 @@ export default function OverviewTab({
               <>
                 <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: 'var(--bg-surface-subtle)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                   <div>
-                    <strong>{selectedClub.name}</strong> • 📍 <span>{selectedClub.campus}</span>
+                    <strong>{selectedClub.name}</strong> • <span>{selectedClub.campus}</span>
                   </div>
                   <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.88rem' }}>
@@ -64,7 +64,7 @@ export default function OverviewTab({
                     </span>
                     <span>•</span>
                     <span style={{ fontWeight: 800, color: 'var(--text-main)', fontSize: '0.9rem' }}>
-                      🗳️ {selectedClub.votes_cast || 0} Total Ballots
+                      {selectedClub.votes_cast || 0} Total Ballots
                     </span>
                   </div>
                 </div>

@@ -17,7 +17,7 @@ export default function AddCampusModal({ isOpen, onClose, onAddCampus }) {
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="🏛️ Register New Campus">
+    <Modal isOpen={isOpen} onClose={onClose} title="Register New Campus">
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label className="form-label">Campus Name *</label>

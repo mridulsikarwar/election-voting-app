@@ -33,7 +33,7 @@ export default function CampusesTab({
     <div className="clean-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
         <div>
-          <h3 style={{ fontSize: '1.3rem' }}>🏛️ University Campuses & Voting Control</h3>
+          <h3 style={{ fontSize: '1.3rem' }}>University Campuses & Voting Control</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             Manage campus branches and control live voting status (Start/Stop Voting) independently for each campus.
           </p>
@@ -79,7 +79,7 @@ export default function CampusesTab({
                       </div>
                     )}
                   </td>
-                  <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>📍 {campus.location || '—'}</td>
+                  <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{campus.location || '—'}</td>
                   <td>
                     {isVotingActive ? (
                       <span style={{
@@ -126,7 +126,7 @@ export default function CampusesTab({
                         {campus.vice_president_votes !== undefined ? campus.vice_president_votes : 0} VP
                       </span>
                       <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                        🗳️ {campus.votes_count || 0} Total Ballots
+                        {campus.votes_count || 0} Total Ballots
                       </span>
                     </div>
                   </td>

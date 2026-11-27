@@ -832,7 +832,7 @@ export default function SuperadminApp() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px', marginBottom: '1.25rem' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h2 style={{ fontSize: '1.15rem', fontWeight: 700 }}>🪪 Live Voter Turnout & Ballot Reset</h2>
+                    <h2 style={{ fontSize: '1.15rem', fontWeight: 700 }}>Live Voter Turnout & Ballot Reset</h2>
                     <span style={{ fontSize: '0.72rem', background: 'var(--primary-light)', color: 'var(--primary)', padding: '2px 8px', borderRadius: '12px', fontWeight: 600 }}>
                       Secret Ballot Enforced
                     </span>
@@ -952,7 +952,7 @@ export default function SuperadminApp() {
                           </td>
                           <td>
                             <div>{v.student_department || '—'}</div>
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>📍 {v.student_campus}</div>
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{v.student_campus}</div>
                           </td>
                           <td>
                             <span style={{ fontWeight: 600 }}>{v.club_name}</span>
@@ -1183,7 +1183,7 @@ export default function SuperadminApp() {
                   </div>
                   <div style={{ marginBottom: '6px' }}>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Campus Location:</span>{' '}
-                    <span>📍 {voterToReset.student_campus}</span>
+                    <span>{voterToReset.student_campus}</span>
                   </div>
                   <div style={{ marginBottom: '6px' }}>
                     <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Club Election:</span>{' '}

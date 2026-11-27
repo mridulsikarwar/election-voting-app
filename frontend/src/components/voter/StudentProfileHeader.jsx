@@ -19,9 +19,9 @@ export default function StudentProfileHeader({ studentProfile, onSignOut }) {
               </span>
             </div>
             <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginTop: '2px' }}>
-              <span>📧 {studentProfile.email}</span>
+              <span>{studentProfile.email}</span>
               <span>•</span>
-              <span>🎓 {studentProfile.department || 'Academic Division'}</span>
+              <span>{studentProfile.department || 'Academic Division'}</span>
             </div>
           </div>
         </div>

@@ -32,7 +32,7 @@ export default function AdminStatsGrid({
 
       <div className="stat-card" style={{ borderTop: '3px solid #6366f1' }}>
         <div className="stat-title" style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-          🗳️ Total Ballots Cast
+          Total Ballots Cast
         </div>
         <div className="stat-value" style={{ color: '#6366f1' }}>{totalVotes}</div>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -41,7 +41,7 @@ export default function AdminStatsGrid({
       </div>
 
       <div className="stat-card">
-        <div className="stat-title">🏛️ Campuses</div>
+        <div className="stat-title">Campuses</div>
         <div className="stat-value" style={{ color: 'var(--text-main)' }}>{totalCampuses}</div>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
           Active voting hubs
@@ -49,7 +49,7 @@ export default function AdminStatsGrid({
       </div>
 
       <div className="stat-card">
-        <div className="stat-title">🏢 Club Elections</div>
+        <div className="stat-title">Club Elections</div>
         <div className="stat-value" style={{ color: 'var(--success)' }}>{totalClubs}</div>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
           Configured clubs
@@ -57,7 +57,7 @@ export default function AdminStatsGrid({
       </div>
 
       <div className="stat-card">
-        <div className="stat-title">👥 Registered Students</div>
+        <div className="stat-title">Registered Students</div>
         <div className="stat-value" style={{ color: 'var(--warning)' }}>{totalStudents}</div>
         <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px' }}>
           Eligible student roster

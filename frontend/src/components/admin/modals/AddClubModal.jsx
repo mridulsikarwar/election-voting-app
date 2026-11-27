@@ -37,7 +37,7 @@ export default function AddClubModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="➕ Create New Election Club">
+    <Modal isOpen={isOpen} onClose={onClose} title="Create New Election Club">
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label className="form-label">Club Name *</label>

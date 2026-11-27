@@ -47,7 +47,7 @@ export default function AddStudentModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="➕ Register New Student">
+    <Modal isOpen={isOpen} onClose={onClose} title="Register New Student">
       <form onSubmit={handleSubmit}>
         <div className="form-group">
           <label className="form-label">Enrollment ID / Student ID *</label>
@@ -113,7 +113,7 @@ export default function AddStudentModal({
           </select>
           {campuses.length === 0 && (
             <small style={{ color: 'var(--warning)', fontSize: '0.78rem', display: 'block', marginTop: '4px' }}>
-              ⚠️ No registered campuses found. You can add campuses in the Campuses tab.
+              No registered campuses found. You can add campuses in the Campuses tab.
             </small>
           )}
         </div>

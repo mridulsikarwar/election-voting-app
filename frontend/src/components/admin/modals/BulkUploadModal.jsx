@@ -51,7 +51,7 @@ export default function BulkUploadModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="📥 Bulk Upload Students (CSV)" maxWidth="640px">
+    <Modal isOpen={isOpen} onClose={onClose} title="Bulk Upload Students (CSV)" maxWidth="640px">
       <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>
         Upload a <code>.csv</code> file or paste CSV rows below. Columns: <strong>Enrollment ID, Name, Email, Department, Campus</strong>.
       </p>

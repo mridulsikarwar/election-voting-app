@@ -46,7 +46,7 @@ export default function EditCampusModal({ isOpen, onClose, campus, onUpdateCampu
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="✏️ Edit Campus Details">
+    <Modal isOpen={isOpen} onClose={onClose} title="Edit Campus Details">
       <form onSubmit={handleSubmit}>
         {modalError && (
           <div className="alert alert-error" style={{ marginBottom: '1rem' }}>
@@ -87,8 +87,8 @@ export default function EditCampusModal({ isOpen, onClose, campus, onUpdateCampu
             value={isVotingActive}
             onChange={(e) => setIsVotingActive(Number(e.target.value))}
           >
-            <option value={1}>🟢 Live / Voting Started (Students Can Vote)</option>
-            <option value={0}>🔴 Paused / Voting Stopped (Voting Closed)</option>
+            <option value={1}>Live / Voting Started (Students Can Vote)</option>
+            <option value={0}>Paused / Voting Stopped (Voting Closed)</option>
           </select>
         </div>
 

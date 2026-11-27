@@ -105,7 +105,7 @@ export default function ClubBallotCard({
 
       {!isVotingActive && (
         <div style={{ padding: '0.75rem 1rem', marginBottom: '1.25rem', background: '#fff5f5', border: '1px solid #fed7d7', borderRadius: 'var(--radius-sm)', color: '#c53030', fontSize: '0.88rem', fontWeight: 600 }}>
-          ⚠️ Voting for this campus is currently closed/stopped by election officers. Candidate selection is disabled.
+          Voting for this campus is currently closed/stopped by election officers. Candidate selection is disabled.
         </div>
       )}
 
@@ -137,7 +137,7 @@ export default function ClubBallotCard({
             <div>
               {hasVotedPres ? (
                 <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', background: '#ffffff', border: '1px solid var(--border-medium)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
-                  🔒 President Ballot Cast
+                  President Ballot Cast
                 </span>
               ) : hasPresSelection ? (
                 <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary)', background: '#ffffff', border: '1px solid var(--primary)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
@@ -153,7 +153,7 @@ export default function ClubBallotCard({
 
           {hasVotedPres ? (
             <div style={{ padding: '0.85rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px dashed var(--border-medium)' }}>
-              🔒 You have already cast your ballot for <strong>President</strong> in this club.
+              You have already cast your ballot for <strong>President</strong> in this club.
             </div>
           ) : presCandidates.length > 0 ? (
             <div className="candidate-grid" style={{ margin: 0 }}>
@@ -200,7 +200,7 @@ export default function ClubBallotCard({
             <div>
               {hasVotedVP ? (
                 <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', background: '#ffffff', border: '1px solid var(--border-medium)', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
-                  🔒 Vice President Ballot Cast
+                  Vice President Ballot Cast
                 </span>
               ) : hasVPSelection ? (
                 <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#0d9488', background: '#ffffff', border: '1px solid #0d9488', padding: '2px 8px', borderRadius: 'var(--radius-full)' }}>
@@ -216,7 +216,7 @@ export default function ClubBallotCard({
 
           {hasVotedVP ? (
             <div style={{ padding: '0.85rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px dashed #99f6e4' }}>
-              🔒 You have already cast your ballot for <strong>Vice President</strong> in this club.
+              You have already cast your ballot for <strong>Vice President</strong> in this club.
             </div>
           ) : vpCandidates.length > 0 ? (
             <div className="candidate-grid" style={{ margin: 0 }}>

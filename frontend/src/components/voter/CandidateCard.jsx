@@ -130,7 +130,7 @@ export default function CandidateCard({
               {candidate.name}
             </h4>
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              🏛️ {candidate.department || 'General'}
+              {candidate.department || 'General'}
             </div>
             <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
               ID: {candidate.student_id}

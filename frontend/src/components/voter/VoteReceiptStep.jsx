@@ -31,7 +31,7 @@ export default function VoteReceiptStep({ receiptData, onSignOut }) {
         </div>
         <div className="receipt-row">
           <span className="receipt-label">Campus Location:</span>
-          <span className="receipt-val" style={{ color: 'var(--primary)', fontWeight: 700 }}>📍 {receiptData.student_campus}</span>
+          <span className="receipt-val" style={{ color: 'var(--primary)', fontWeight: 700 }}>{receiptData.student_campus}</span>
         </div>
         <div className="receipt-row">
           <span className="receipt-label">Voter Email:</span>
@@ -45,7 +45,7 @@ export default function VoteReceiptStep({ receiptData, onSignOut }) {
         {/* Individual Club Ballots Breakdown (Strictly Anonymized - No Candidate Name) */}
         <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-medium)' }}>
           <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '8px', color: 'var(--text-secondary)' }}>
-            🗳️ Recorded Club Ballots ({receiptData.ballots?.length || 0}):
+            Recorded Club Ballots ({receiptData.ballots?.length || 0}):
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {receiptData.ballots && receiptData.ballots.map(ballot => (

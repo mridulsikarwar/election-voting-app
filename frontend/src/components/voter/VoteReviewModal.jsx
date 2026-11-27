@@ -28,7 +28,7 @@ export default function VoteReviewModal({
 
       <div style={{ background: 'var(--bg-surface-subtle)', borderRadius: 'var(--radius-md)', padding: '1rem', border: '1px solid var(--border-subtle)', marginBottom: '1.25rem' }}>
         <div style={{ fontSize: '0.85rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>
-          <strong>Voter:</strong> {studentProfile.name} ({studentProfile.email}) • 📍 <strong>{studentProfile.campus}</strong>
+          <strong>Voter:</strong> {studentProfile.name} ({studentProfile.email}) • <strong>{studentProfile.campus}</strong>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
@@ -112,7 +112,7 @@ export default function VoteReviewModal({
           fontWeight: 600,
           marginBottom: '1rem'
         }}>
-          ⚠️ {errorMsg}
+          {errorMsg}
         </div>
       )}
 

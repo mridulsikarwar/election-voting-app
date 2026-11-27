@@ -33,7 +33,7 @@ export default function EditCandidateModal({
   if (!candidate) return null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`✏️ Edit Candidate: ${candidate.name}`}>
+    <Modal isOpen={isOpen} onClose={onClose} title={`Edit Candidate: ${candidate.name}`}>
       <form onSubmit={handleSubmit}>
         {/* READONLY CANDIDATE INFO */}
         <div style={{
@@ -59,7 +59,7 @@ export default function EditCandidateModal({
 
         {/* 1. POSITION SELECTOR */}
         <div className="form-group">
-          <label className="form-label">🏅 Running for Office / Position *</label>
+          <label className="form-label">Running for Office / Position *</label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <button
               type="button"
@@ -103,7 +103,7 @@ export default function EditCandidateModal({
         {/* 2. CANDIDATE PHOTO URL */}
         <div className="form-group" style={{ background: 'var(--bg-surface-subtle)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-medium)' }}>
           <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span>📸 Candidate Photo URL</span>
+            <span>Candidate Photo URL</span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Shown to voters on ballots</span>
           </label>
 
@@ -162,7 +162,7 @@ export default function EditCandidateModal({
         {/* 3. MANIFESTO / VISION */}
         <div className="form-group">
           <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span>📜 Campaign Manifesto & Vision</span>
+            <span>Campaign Manifesto & Vision</span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Voters can view this before voting</span>
           </label>
           <textarea

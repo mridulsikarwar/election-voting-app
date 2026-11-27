@@ -21,7 +21,7 @@ export default function AuditLogsTab({
     <div className="clean-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
         <div>
-          <h3 style={{ fontSize: '1.3rem' }}>🪪 Verified Voter Records & Turnout Log</h3>
+          <h3 style={{ fontSize: '1.3rem' }}>Verified Voter Records & Turnout Log</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             Immutable turnout log of student voting participation and receipt codes (strictly anonymized — candidate choices are kept confidential).
           </p>
@@ -65,7 +65,7 @@ export default function AuditLogsTab({
                     {log.student_email && <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{log.student_email}</div>}
                   </td>
                   <td>{log.student_department || '—'}</td>
-                  <td>📍 {log.student_campus}</td>
+                  <td>{log.student_campus}</td>
                   <td><span style={{ fontWeight: 600 }}>{log.club_name}</span></td>
                   <td>
                     <span style={{

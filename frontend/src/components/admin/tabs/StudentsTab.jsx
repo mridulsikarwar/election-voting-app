@@ -32,7 +32,7 @@ export default function StudentsTab({
     <div className="clean-card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
         <div>
-          <h3 style={{ fontSize: '1.3rem' }}>👥 Authorized Students Registry</h3>
+          <h3 style={{ fontSize: '1.3rem' }}>Authorized Students Registry</h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             Pre-register eligible student accounts and assign their voting campus.
           </p>
@@ -52,7 +52,7 @@ export default function StudentsTab({
           </div>
 
           <button className="btn btn-secondary" onClick={onOpenBulkModal}>
-            📥 Bulk Import CSV
+            Bulk Import CSV
           </button>
           <button className="btn btn-primary" onClick={onOpenAddModal}>
             <PlusCircle size={16} /> Register Student
@@ -108,7 +108,7 @@ export default function StudentsTab({
             ) : (
               <tr>
                 <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '2rem' }}>
-                  No students found. Use "📥 Bulk Import CSV" or "➕ Register Student" above to add students.
+                  No students found. Use "Bulk Import CSV" or "Register Student" above to add students.
                 </td>
               </tr>
             )}

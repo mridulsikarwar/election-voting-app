@@ -260,7 +260,7 @@ export default function AdminPortal({
     } catch (err) {
       // If error mentions students still assigned, offer force delete
       if (err.message && err.message.includes('registered students are assigned')) {
-        if (window.confirm(`⚠️ ${err.message}\n\nDo you want to FORCE DELETE campus '${campusName}' along with all its students and clubs?`)) {
+        if (window.confirm(`${err.message}\n\nDo you want to FORCE DELETE campus '${campusName}' along with all its students and clubs?`)) {
           try {
             const forceData = await adminApi.deleteCampus(campusId, true);
             if (forceData.success) {
@@ -448,7 +448,7 @@ export default function AdminPortal({
 
   const handleClearAllStudents = async () => {
     const campusMsg = selectedCampusFilter ? `for ${selectedCampusFilter}` : 'across ALL campuses';
-    if (!window.confirm(`⚠️ DANGER: Are you sure you want to delete all students ${campusMsg}? This action cannot be undone.`)) return;
+    if (!window.confirm(`DANGER: Are you sure you want to delete all students ${campusMsg}? This action cannot be undone.`)) return;
 
     try {
       const data = await adminApi.clearStudents(selectedCampusFilter);

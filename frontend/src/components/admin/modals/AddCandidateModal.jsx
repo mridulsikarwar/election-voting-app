@@ -75,11 +75,11 @@ export default function AddCandidateModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="➕ Register Student as Candidate">
+    <Modal isOpen={isOpen} onClose={onClose} title="Register Student as Candidate">
       <form onSubmit={handleSubmit}>
         {/* 1. CAMPUS SELECTOR */}
         <div className="form-group">
-          <label className="form-label">📍 1. Select Campus *</label>
+          <label className="form-label">1. Select Campus *</label>
           <select 
             className="form-control"
             value={selectedCampus}
@@ -101,7 +101,7 @@ export default function AddCandidateModal({
         {/* 2. STUDENT SELECTOR */}
         <div className="form-group">
           <label className="form-label">
-            👤 2. Select Registered Student from {selectedCampus || 'Campus'} *
+            2. Select Registered Student from {selectedCampus || 'Campus'} *
           </label>
           <select 
             className="form-control" 
@@ -114,14 +114,14 @@ export default function AddCandidateModal({
               const isAlreadyCandidate = existingCandidateStudentIds.has(String(s.enrollment_id).toLowerCase().trim());
               return (
                 <option key={s.enrollment_id} value={s.enrollment_id} disabled={isAlreadyCandidate}>
-                  {s.name} ({s.enrollment_id} - {s.department || 'General'}) {isAlreadyCandidate ? '⚠️ (Already a Candidate)' : ''}
+                  {s.name} ({s.enrollment_id} - {s.department || 'General'}) {isAlreadyCandidate ? '(Already a Candidate)' : ''}
                 </option>
               );
             })}
           </select>
           {campusStudents.length === 0 && (
             <small style={{ color: 'var(--danger)', fontSize: '0.8rem', display: 'block', marginTop: '4px' }}>
-              ⚠️ No students found for {selectedCampus}. Please add students to this campus in the Students tab first.
+              No students found for {selectedCampus}. Please add students to this campus in the Students tab first.
             </small>
           )}
         </div>
@@ -129,7 +129,7 @@ export default function AddCandidateModal({
         {/* 3. ELECTION CLUB SELECTOR */}
         <div className="form-group">
           <label className="form-label">
-            🗳️ 3. Election Club ({selectedCampus}) *
+            3. Election Club ({selectedCampus}) *
           </label>
           <select 
             className="form-control" 
@@ -149,7 +149,7 @@ export default function AddCandidateModal({
         {/* 4. OFFICE / POSITION SELECTOR */}
         <div className="form-group">
           <label className="form-label">
-            🏅 4. Running for Office / Position *
+            4. Running for Office / Position *
           </label>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <button
@@ -194,7 +194,7 @@ export default function AddCandidateModal({
         {/* 5. CANDIDATE PHOTO URL */}
         <div className="form-group" style={{ background: 'var(--bg-surface-subtle)', padding: '14px', borderRadius: 'var(--radius-md)', border: '1px dashed var(--border-medium)' }}>
           <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span>📸 5. Candidate Photo URL</span>
+            <span>5. Candidate Photo URL</span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Optional (Recommended)</span>
           </label>
 
@@ -253,7 +253,7 @@ export default function AddCandidateModal({
         {/* 6. CAMPAIGN MANIFESTO / VISION */}
         <div className="form-group">
           <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span>📜 6. Campaign Manifesto & Vision</span>
+            <span>6. Campaign Manifesto & Vision</span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Voters can read this before voting</span>
           </label>
           <textarea
