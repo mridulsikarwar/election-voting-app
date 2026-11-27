@@ -419,19 +419,25 @@ def add_student_endpoint(req: AddStudentRequest):
 @protected_router.post("/bulk-upload-students")
 def bulk_upload_students_endpoint(req: BulkStudentUploadRequest):
     """
-    Bulk import multiple students directly into SQLite database.
+    Bulk import multiple students directly into database.
     """
     if not req.students:
         raise HTTPException(status_code=400, detail="No student records provided.")
+    try:
+        students_data = [s.dict() for s in req.students]
+        result = db.bulk_add_students(students_data)
         
-    students_data = [s.dict() for s in req.students]
-    result = db.bulk_add_students(students_data)
-    
-    return {
-        "success": True,
-        "message": f"Successfully registered/updated {result['successful_records']} of {result['total_processed']} students.",
-        "details": result
-    }
+        return {
+            "success": True,
+            "message": f"Successfully registered/updated {result['successful_records']} of {result['total_processed']} students.",
+            "details": result
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=f"Database import error: {str(e)}")
 
 
 @protected_router.delete("/student/{enrollment_id}")

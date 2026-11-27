@@ -183,7 +183,9 @@ def bulk_add_students(students_data: List[Dict[str, Any]]) -> Dict[str, Any]:
             for _, enrollment_id, name, email, department, campus in chunk:
                 flat_params.extend([enrollment_id, name, email, department, campus])
 
-            upsert_tail = """
+            upsert_query = f"""
+                INSERT INTO students (enrollment_id, name, email, department, campus)
+                VALUES {placeholders}
                 ON CONFLICT(enrollment_id) DO UPDATE SET
                     name = excluded.name,
                     email = excluded.email,
@@ -191,21 +193,12 @@ def bulk_add_students(students_data: List[Dict[str, Any]]) -> Dict[str, Any]:
                     campus = excluded.campus
             """
             try:
-                conn.execute("SAVEPOINT bulk_chunk_sp;")
-                conn.execute(f"""
-                    INSERT INTO students (enrollment_id, name, email, department, campus)
-                    VALUES {placeholders}
-                    {upsert_tail}
-                """, flat_params)
-                conn.execute("RELEASE SAVEPOINT bulk_chunk_sp;")
+                conn.execute(upsert_query, flat_params)
                 successful += len(chunk)
             except Exception:
-                # Fallback to per-row savepoint only for the failing chunk so valid rows still commit
-                conn.execute("ROLLBACK TO SAVEPOINT bulk_chunk_sp;")
-                conn.execute("RELEASE SAVEPOINT bulk_chunk_sp;")
+                # Fallback to row-by-row insertion without SAVEPOINT for PgBouncer compatibility
                 for idx, enrollment_id, name, email, department, campus in chunk:
                     try:
-                        conn.execute("SAVEPOINT bulk_row_sp;")
                         conn.execute("""
                             INSERT INTO students (enrollment_id, name, email, department, campus)
                             VALUES (?, ?, ?, ?, ?)
@@ -215,11 +208,8 @@ def bulk_add_students(students_data: List[Dict[str, Any]]) -> Dict[str, Any]:
                                 department = excluded.department,
                                 campus = excluded.campus
                         """, (enrollment_id, name, email, department, campus))
-                        conn.execute("RELEASE SAVEPOINT bulk_row_sp;")
                         successful += 1
                     except Exception as row_err:
-                        conn.execute("ROLLBACK TO SAVEPOINT bulk_row_sp;")
-                        conn.execute("RELEASE SAVEPOINT bulk_row_sp;")
                         errors.append(f"Row {idx} ({enrollment_id}): {str(row_err)}")
 
         conn.commit()
