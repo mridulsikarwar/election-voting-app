@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { voterApi } from '../api/voterApi';
 import { parseGoogleJwt } from '../utils/jwtHelper';
-import TurnoutBanner from './voter/TurnoutBanner';
 import StepWizard from './voter/StepWizard';
 import StudentLoginStep from './voter/StudentLoginStep';
 import StudentProfileHeader from './voter/StudentProfileHeader';
@@ -38,10 +37,6 @@ export default function VoterPortal({
   // Active candidate for manifesto & details view
   const [activeDetailCandidate, setActiveDetailCandidate] = useState(null);
 
-  // Overall system turnout metrics
-  const [totalVotesCast, setTotalVotesCast] = useState(0);
-  const [allClubsCount, setAllClubsCount] = useState(0);
-
   // Status & Feedback
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -61,17 +56,6 @@ export default function VoterPortal({
     }
   });
   const googleBtnRef = useRef(null);
-
-  // Fetch Global Turnout Metrics on mount & poll every 15s when tab is visible
-  useEffect(() => {
-    fetchGlobalMetrics();
-    const interval = setInterval(() => {
-      if (!document.hidden && !isSubmittingRef.current) {
-        fetchGlobalMetrics();
-      }
-    }, 15000);
-    return () => clearInterval(interval);
-  }, []);
 
   const refreshCampusBallot = async () => {
     if (!studentProfile) return null;
@@ -118,18 +102,6 @@ export default function VoterPortal({
     }, 15000);
     return () => clearInterval(interval);
   }, [currentStep, studentProfile]);
-
-  const fetchGlobalMetrics = async () => {
-    try {
-      const data = await voterApi.getClubs();
-      if (data.success) {
-        setTotalVotesCast(data.total_votes_cast || 0);
-        setAllClubsCount(data.clubs?.length || 0);
-      }
-    } catch (err) {
-      console.error('Error fetching live turnout:', err);
-    }
-  };
 
   // Initialize Official Google Identity Services Button on Step 1
   useEffect(() => {
@@ -342,9 +314,6 @@ export default function VoterPortal({
 
   return (
     <div>
-      {/* LIVE TURNOUT BANNER */}
-      <TurnoutBanner totalVotesCast={totalVotesCast} allClubsCount={allClubsCount} />
-
       {/* STEP PROGRESS WIZARD */}
       <StepWizard currentStep={currentStep} />
 
