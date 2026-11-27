@@ -18,15 +18,15 @@ def import_students_from_csv(csv_path: str):
         field_map = {}
         for h in reader.fieldnames or []:
             norm = h.strip().lower().replace(" ", "_").replace("-", "_")
-            if "enrollment" in norm or "student_id" in norm or "roll" in norm or norm == "id":
+            if "enrol" in norm or "student_id" in norm or "roll" in norm or "reg" in norm or norm == "id":
                 field_map[h] = "enrollment_id"
             elif "name" in norm:
                 field_map[h] = "name"
             elif "email" in norm or "mail" in norm:
                 field_map[h] = "email"
-            elif "dept" in norm or "department" in norm or "branch" in norm or "major" in norm:
+            elif "dept" in norm or "department" in norm or "branch" in norm or "major" in norm or "school" in norm:
                 field_map[h] = "department"
-            elif "campus" in norm or "location" in norm:
+            elif "campus" in norm or "location" in norm or "center" in norm:
                 field_map[h] = "campus"
 
         for row_idx, row in enumerate(reader, start=2):

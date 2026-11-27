@@ -1,7 +1,7 @@
 /**
- * Helper to parse a single CSV line with quote and comma handling
+ * Helper to parse a single CSV/TSV line with quote and delimiter handling
  */
-export function parseCsvLine(text) {
+export function parseCsvLine(text, delimiter = ',') {
   const result = [];
   let cur = '';
   let inQuotes = false;
@@ -14,7 +14,7 @@ export function parseCsvLine(text) {
       } else {
         inQuotes = !inQuotes;
       }
-    } else if (char === ',' && !inQuotes) {
+    } else if (char === delimiter && !inQuotes) {
       result.push(cur.trim());
       cur = '';
     } else {
@@ -42,13 +42,19 @@ export function normalizeCampus(raw, defaultCampus = 'Bengaluru Campus') {
 }
 
 /**
- * Parses full CSV text into student objects with header auto-detection
+ * Parses full CSV or TSV text into student objects with header auto-detection
  */
 export function parseStudentCsv(csvText, defaultCampus = 'Bengaluru Campus') {
   const lines = csvText.trim().split(/\r?\n/);
   if (lines.length === 0) return [];
 
-  const firstLineCols = parseCsvLine(lines[0]);
+  // Auto-detect delimiter: tabs (from copy-pasting Google Sheets) vs commas
+  const firstLine = lines[0] || '';
+  const tabCount = (firstLine.match(/\t/g) || []).length;
+  const commaCount = (firstLine.match(/,/g) || []).length;
+  const delimiter = tabCount > commaCount ? '\t' : ',';
+
+  const firstLineCols = parseCsvLine(lines[0], delimiter);
   let hasHeader = false;
   const headerMap = {
     enrollment_id: -1,
@@ -60,19 +66,19 @@ export function parseStudentCsv(csvText, defaultCampus = 'Bengaluru Campus') {
 
   firstLineCols.forEach((col, idx) => {
     const lower = col.toLowerCase().replace(/[^a-z0-9]/g, '');
-    if (lower.includes('enrollment') || lower === 'id' || lower === 'studentid') {
+    if (lower.includes('enrol') || lower.includes('roll') || lower.includes('reg') || lower === 'id' || lower === 'studentid' || lower.includes('scholar') || lower.includes('srno')) {
       headerMap.enrollment_id = idx;
       hasHeader = true;
-    } else if (lower === 'name' || lower.includes('studentname')) {
+    } else if (lower.includes('name')) {
       headerMap.name = idx;
       hasHeader = true;
-    } else if (lower.includes('email') || lower.includes('mail') || lower.includes('studentcampusemail')) {
+    } else if (lower.includes('email') || lower.includes('mail')) {
       headerMap.email = idx;
       hasHeader = true;
-    } else if (lower.includes('school') || lower.includes('dept') || lower.includes('department')) {
+    } else if (lower.includes('school') || lower.includes('dept') || lower.includes('department') || lower.includes('branch') || lower.includes('course') || lower.includes('program')) {
       headerMap.department = idx;
       hasHeader = true;
-    } else if (lower.includes('center') || lower.includes('campus') || lower.includes('location')) {
+    } else if (lower.includes('center') || lower.includes('campus') || lower.includes('location') || lower.includes('city')) {
       headerMap.campus = idx;
       hasHeader = true;
     }
@@ -84,7 +90,7 @@ export function parseStudentCsv(csvText, defaultCampus = 'Bengaluru Campus') {
   for (let i = startIndex; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line) continue;
-    const cols = parseCsvLine(line);
+    const cols = parseCsvLine(line, delimiter);
     if (cols.length === 0) continue;
 
     let enrollmentId = '';
