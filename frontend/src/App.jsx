@@ -91,10 +91,12 @@ export default function App() {
       {/* PERSISTENT STABLE APP HEADER */}
       <header className="app-header">
         <div className="container header-flex">
-          <div className="brand" style={{ cursor: 'pointer' }} onClick={() => { if (authMode === 'unauthenticated') handleSignOut(); }}>
-            <div className="brand-icon">
-              <Vote size={26} />
-            </div>
+          <div className="brand" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '10px' }} onClick={() => { if (authMode === 'unauthenticated') handleSignOut(); }}>
+            <img 
+              src="/pw-logo.png" 
+              alt="PW Logo" 
+              style={{ width: '36px', height: '36px', objectFit: 'contain', borderRadius: '50%', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }} 
+            />
             <div>
               <h1 className="brand-title">Campus Digital Voting System</h1>
             </div>

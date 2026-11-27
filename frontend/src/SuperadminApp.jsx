@@ -435,10 +435,12 @@ export default function SuperadminApp() {
       {/* SUPERADMIN PORTAL HEADER */}
       <header className="app-header">
         <div className="container header-flex">
-          <div className="brand">
-            <div className="brand-icon" style={{ background: 'var(--primary-light)', color: 'var(--primary)' }}>
-              <Shield size={22} />
-            </div>
+          <div className="brand" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <img 
+              src="/pw-logo.png" 
+              alt="PW Logo" 
+              style={{ width: '36px', height: '36px', objectFit: 'contain', borderRadius: '50%', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }} 
+            />
             <div>
               <h1 className="brand-title">Superadmin Management Portal</h1>
               <div className="brand-subtitle">Standalone Port 5174 • Master Admin Registry, Voter Vote Reset & Access Desk</div>
