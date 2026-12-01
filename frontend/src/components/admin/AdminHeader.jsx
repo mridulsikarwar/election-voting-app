@@ -1,9 +1,7 @@
 import React from 'react';
-import { RefreshCw, LogOut, Shield } from 'lucide-react';
+import { RefreshCw, LogOut } from 'lucide-react';
 
 export default function AdminHeader({ adminUser, onSync, onLogout }) {
-  const isSuperadmin = adminUser?.role === 'superadmin' || adminUser?.email === 'mridulsikarwar77@gmail.com';
-
   return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.25rem' }}>
       <div>
@@ -19,15 +17,6 @@ export default function AdminHeader({ adminUser, onSync, onLogout }) {
       </div>
 
       <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-        {isSuperadmin && (
-          <a 
-            href="/superadmin" 
-            className="btn btn-primary" 
-            style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem', display: 'flex', alignItems: 'center', gap: '6px', textDecoration: 'none' }}
-          >
-            <Shield size={15} /> Superadmin Portal
-          </a>
-        )}
         <button className="btn btn-secondary" onClick={onSync} style={{ fontSize: '0.85rem', padding: '0.5rem 0.9rem' }}>
           <RefreshCw size={15} /> Sync
         </button>
