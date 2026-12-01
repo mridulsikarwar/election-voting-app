@@ -26,12 +26,12 @@ export default function VoteReviewModal({
         </p>
       </div>
 
-      <div style={{ background: 'var(--bg-surface-subtle)', borderRadius: 'var(--radius-md)', padding: '1rem', border: '1px solid var(--border-subtle)', marginBottom: '1.25rem' }}>
-        <div style={{ fontSize: '0.85rem', marginBottom: '8px', color: 'var(--text-secondary)' }}>
+      <div style={{ background: 'var(--bg-surface-subtle)', borderRadius: 'var(--radius-md)', padding: '1rem', border: '1px solid var(--border-subtle)', marginBottom: '1.25rem', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+        <div style={{ fontSize: '0.85rem', marginBottom: '8px', color: 'var(--text-secondary)', flexShrink: 0 }}>
           <strong>Voter:</strong> {studentProfile.name} ({studentProfile.email}) • <strong>{studentProfile.campus}</strong>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
+        <div className="vote-review-list">
           {Object.entries(selections).map(([key, candId]) => {
             const [clubId, positionPart] = key.includes('__') ? key.split('__') : [key, 'President'];
             const club = ballotClubs.find(c => c.id === clubId);
@@ -40,7 +40,7 @@ export default function VoteReviewModal({
             const isVP = position === 'Vice President';
 
             return (
-              <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+              <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', padding: '10px 14px', background: '#ffffff', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
                 <div>
                   <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{club?.name}</div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
@@ -116,7 +116,7 @@ export default function VoteReviewModal({
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
         <button 
           type="button" 
           className="btn btn-secondary" 

@@ -644,7 +644,21 @@ h3 { font-size: 1.02rem; }
   padding: 1.5rem;
   max-width: 480px;
   width: 100%;
+  max-height: calc(100vh - 1.7rem);
+  max-height: calc(100dvh - 1.7rem);
+  overflow-y: auto;
   box-shadow: var(--shadow-float);
+}
+
+.vote-review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  max-height: 44vh;
+  max-height: 44dvh;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .receipt-box {
