@@ -337,7 +337,6 @@ export default function VoterPortal({
         <div>
           <StudentProfileHeader 
             studentProfile={studentProfile} 
-            onSignOut={handleSignOut} 
           />
 
           {/* Ballot Header & Instruction */}

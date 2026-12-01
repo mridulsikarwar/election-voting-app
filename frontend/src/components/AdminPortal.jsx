@@ -488,7 +488,6 @@ export default function AdminPortal({
       <AdminHeader
         adminUser={adminUser}
         onSync={fetchDashboardData}
-        onLogout={handleLogout}
       />
 
       {/* Alert Banner */}

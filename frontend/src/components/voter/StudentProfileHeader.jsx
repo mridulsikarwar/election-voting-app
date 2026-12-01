@@ -1,7 +1,7 @@
 import React from 'react';
-import { MapPin, LogOut } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 
-export default function StudentProfileHeader({ studentProfile, onSignOut }) {
+export default function StudentProfileHeader({ studentProfile }) {
   if (!studentProfile) return null;
 
   return (
@@ -36,15 +36,6 @@ export default function StudentProfileHeader({ studentProfile, onSignOut }) {
               <MapPin size={16} color="var(--primary)" /> {studentProfile.campus}
             </div>
           </div>
-
-          <button 
-            type="button" 
-            className="btn btn-secondary" 
-            style={{ padding: '0.5rem 0.9rem', fontSize: '0.85rem' }}
-            onClick={onSignOut}
-          >
-            <LogOut size={15} /> Sign Out
-          </button>
         </div>
       </div>
     </div>
