@@ -104,8 +104,9 @@ export default function AdminPortal({
       }
     } catch (err) {
       if (err.status === 401 || err.status === 403) {
-        handleLogout();
-        setLoginError(err.message || 'Session expired. Please sign in with Google again.');
+        const msg = err.message || 'Session expired. Please sign in with Google again.';
+        setLoginError(msg);
+        handleLogout(msg);
       } else {
         console.error('Error fetching admin dashboard data:', err);
       }
@@ -173,13 +174,17 @@ export default function AdminPortal({
   };
 
   // Logout handler
-  const handleLogout = () => {
+  const handleLogout = (reason = '') => {
+    const reasonText = typeof reason === 'string' ? reason : '';
     sessionStorage.removeItem('adminToken');
     sessionStorage.removeItem('adminAuthToken');
     setAdminUser(null);
     setIsAdminLoggedIn(false);
+    if (reasonText) {
+      setLoginError(reasonText);
+    }
     if (onParentLogout) {
-      onParentLogout();
+      onParentLogout(reasonText);
     }
   };
 
@@ -222,9 +227,10 @@ export default function AdminPortal({
       }
     } catch (err) {
       if (err.status === 401 || err.status === 403) {
+        const msg = err.message || 'Session expired. Please sign in with Google again.';
         setShowEditCampusModal(false);
-        handleLogout();
-        setLoginError(err.message || 'Session expired. Please sign in with Google again.');
+        setLoginError(msg);
+        handleLogout(msg);
         return;
       }
       triggerAlert('error', err.message || 'Error updating campus.');

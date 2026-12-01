@@ -98,6 +98,15 @@ def init_db():
             );
         """)
 
+        # 8. App Settings Table (shared config such as persistent auth signing secret)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS app_settings (
+                setting_key TEXT PRIMARY KEY,
+                setting_value TEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+
         # Schema migrations for both PostgreSQL and SQLite
         if IS_POSTGRES:
             try:

@@ -5,20 +5,81 @@ import time
 import base64
 import hashlib
 import secrets
+import threading
 from typing import Optional, Dict, Any
 from fastapi import Header, HTTPException, status
 
+from core.database import get_db
 import repositories as db
 
-# Use configured AUTH_SECRET / SESSION_SECRET if provided; otherwise generate a strong per-process key
+# Use configured AUTH_SECRET / SESSION_SECRET if provided; otherwise persist a shared
+# secret in the database so multiple workers/restarts verify each other's tokens.
 _EPHEMERAL_SECRET = secrets.token_hex(32)
+_CACHED_DB_SECRET: Optional[str] = None
+_SECRET_LOCK = threading.Lock()
+_AUTH_SECRET_KEY = "auth_signing_secret"
 TOKEN_TTL_SECONDS = 12 * 60 * 60  # 12 hours
+
+
+def _load_or_create_db_secret() -> Optional[str]:
+    global _CACHED_DB_SECRET
+    if _CACHED_DB_SECRET:
+        return _CACHED_DB_SECRET
+
+    with _SECRET_LOCK:
+        if _CACHED_DB_SECRET:
+            return _CACHED_DB_SECRET
+        try:
+            with get_db() as conn:
+                try:
+                    row = conn.execute(
+                        "SELECT setting_value FROM app_settings WHERE setting_key = ?",
+                        (_AUTH_SECRET_KEY,),
+                    ).fetchone()
+                except Exception:
+                    conn.rollback()
+                    conn.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS app_settings (
+                            setting_key TEXT PRIMARY KEY,
+                            setting_value TEXT NOT NULL,
+                            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                        );
+                        """
+                    )
+                    conn.commit()
+                    row = conn.execute(
+                        "SELECT setting_value FROM app_settings WHERE setting_key = ?",
+                        (_AUTH_SECRET_KEY,),
+                    ).fetchone()
+
+                if row and row["setting_value"]:
+                    _CACHED_DB_SECRET = str(row["setting_value"]).strip()
+                    return _CACHED_DB_SECRET
+
+                generated = secrets.token_hex(32)
+                conn.execute(
+                    "INSERT OR IGNORE INTO app_settings (setting_key, setting_value) VALUES (?, ?)",
+                    (_AUTH_SECRET_KEY, generated),
+                )
+                conn.commit()
+
+                row = conn.execute(
+                    "SELECT setting_value FROM app_settings WHERE setting_key = ?",
+                    (_AUTH_SECRET_KEY,),
+                ).fetchone()
+                if row and row["setting_value"]:
+                    _CACHED_DB_SECRET = str(row["setting_value"]).strip()
+                    return _CACHED_DB_SECRET
+        except Exception as exc:
+            print(f"[AUTH] Shared DB signing secret fallback notice: {exc}")
+    return None
 
 
 def _get_signing_secret() -> bytes:
     secret = (os.getenv("AUTH_SECRET") or os.getenv("SESSION_SECRET") or "").strip()
     if not secret:
-        secret = _EPHEMERAL_SECRET
+        secret = _load_or_create_db_secret() or _EPHEMERAL_SECRET
     return secret.encode("utf-8")
 
 

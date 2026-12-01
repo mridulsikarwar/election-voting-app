@@ -58,9 +58,12 @@ export default function App() {
     }
   });
 
+  const [authNotice, setAuthNotice] = useState('');
+
   // Handler for student login success via Google SSO
   const handleStudentLoginSuccess = (payload) => {
     sessionStorage.setItem('studentData', JSON.stringify(payload));
+    setAuthNotice('');
     setStudentData(payload);
     setAuthMode('student');
   };
@@ -68,18 +71,21 @@ export default function App() {
   // Handler for teacher/admin login success
   const handleAdminLoginSuccess = (admin) => {
     sessionStorage.setItem('adminToken', JSON.stringify(admin));
+    setAuthNotice('');
     setAdminUser(admin);
     setAuthMode('teacher');
   };
 
   // Sign out / return to unified auth container
-  const handleSignOut = () => {
+  const handleSignOut = (reason = '') => {
+    const notice = typeof reason === 'string' ? reason : '';
     sessionStorage.removeItem('adminToken');
     sessionStorage.removeItem('adminAuthToken');
     sessionStorage.removeItem('studentData');
     sessionStorage.removeItem('voterAuthToken');
     setStudentData(null);
     setAdminUser(null);
+    setAuthNotice(notice);
     setAuthMode('unauthenticated');
     if (window.google?.accounts?.id) {
       window.google.accounts.id.disableAutoSelect();
@@ -153,7 +159,7 @@ export default function App() {
                   borderRadius: 'var(--radius-full)' 
                 }}>
                   <School size={15} />
-                  {adminUser.name || 'Officer'} ({adminUser.role || 'Admin'})
+                  {adminUser.full_name || adminUser.name || 'Officer'} ({adminUser.role || 'Admin'})
                 </span>
                 <button
                   type="button"
@@ -177,6 +183,7 @@ export default function App() {
             <UnifiedAuthContainer
               onStudentLoginSuccess={handleStudentLoginSuccess}
               onAdminLoginSuccess={handleAdminLoginSuccess}
+              initialError={authNotice}
             />
           )}
 

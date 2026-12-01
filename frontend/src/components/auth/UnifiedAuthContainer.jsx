@@ -6,14 +6,21 @@ import { superadminApi } from '../../api/superadminApi';
 import { parseGoogleJwt } from '../../utils/jwtHelper';
 import AlertBanner from '../common/AlertBanner';
 
-export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLoginSuccess }) {
+export default function UnifiedAuthContainer({ onStudentLoginSuccess, onAdminLoginSuccess, initialError = '' }) {
   // Active role tab: 'student' | 'teacher'
-  const [role, setRole] = useState('student');
+  const [role, setRole] = useState(initialError ? 'teacher' : 'student');
 
   // Status & Feedback
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState(initialError || '');
   const [successMsg, setSuccessMsg] = useState('');
+
+  useEffect(() => {
+    if (initialError) {
+      setRole('teacher');
+      setErrorMsg(initialError);
+    }
+  }, [initialError]);
 
   // Access Request Modal State
   const [showRequestModal, setShowRequestModal] = useState(false);
