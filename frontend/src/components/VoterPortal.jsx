@@ -271,7 +271,6 @@ export default function VoterPortal({
       setShowReviewModal(false);
       setReviewError('');
       setCurrentStep(3);
-      fetchGlobalMetrics();
     } catch (err) {
       const errMsg = err.message || 'Network error while recording ballot transaction.';
       const isDuplicate = err.status === 409 || errMsg.includes('DUPLICATE_VOTE');
